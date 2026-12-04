@@ -26,14 +26,17 @@ Q0 = np.array([-0.312, 0, 0, 0.669, -0.363, 0, -0.312, 0, 0, 0.669, -0.363, 0, 0
 def segments(path: str, fps: float, radius: float, min_s: float, max_s: float, step_s: float, max_start_q: float,
              max_start_v: float, top: int):
     raw = np.loadtxt(path, delimiter=",")
-    p, q = raw[:, :2], raw[:, 7:36]
+    p, q, z = raw[:, :2], raw[:, 7:36], raw[:, 2]
+    x, y, w = raw[:, 3], raw[:, 4], raw[:, 6]  # root quaternion xyzw
+    up = 1 - 2 * (x * x + y * y)  # z component of the pelvis z axis
+    upright = (z >= 0.7) & (up >= np.cos(np.radians(15)))  # standing, as the robot is when the policy takes over
     T = len(raw)
     v = np.linalg.norm(np.gradient(p, 1 / fps, axis=0), axis=1)
     qd = np.abs(np.gradient(q, 1 / fps, axis=0)).mean(1)
     qdist = np.sqrt(((q - Q0) ** 2).mean(1))
     found = []
     for i0 in range(0, T - int(min_s * fps), int(step_s * fps)):
-        if qdist[i0] > max_start_q or v[i0] > max_start_v:
+        if qdist[i0] > max_start_q or v[i0] > max_start_v or not upright[i0]:
             continue
         d = np.linalg.norm(p[i0:] - p[i0], axis=1)
         out = np.nonzero(d > radius)[0]
