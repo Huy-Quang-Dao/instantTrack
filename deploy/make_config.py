@@ -15,6 +15,7 @@ finished or stopped motion returns to Velocity. Passive, FixStand and Velocity k
     a .. z   motion 7 ..
 
     python deploy/make_config.py config/policy/instanttrack/*.onnx --out config/config.yaml
+    python deploy/make_config.py config/policy/instanttrack/dance2_subject1.onnx@9.5:22.7 ... --out config/config.yaml
 """
 
 from __future__ import annotations
@@ -93,7 +94,8 @@ JOY = ["LT(2s) + up.on_pressed", "LT(2s) + down.on_pressed", "LT(2s) + left.on_p
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("onnx", nargs="+", help="exported policies (paths written relative to --root)")
+    ap.add_argument("onnx", nargs="+", help="exported policies (paths written relative to --root); clip.onnx@t0:t1 plays the "
+                    "segment t0..t1 s of the clip (deploy/find_segments.py)")
     ap.add_argument("--out", default="config/config.yaml")
     ap.add_argument("--root", default=".", help="the controller's project directory (paths in the config are relative to it)")
     ap.add_argument("--time_start", type=float, default=0.0)
@@ -104,14 +106,18 @@ def main():
     a = ap.parse_args()
     assert len(a.onnx) <= len(KEYS), f"at most {len(KEYS)} motions"
     enabled, vel_joy, vel_kb, states = [], [], [], []
-    for i, path in enumerate(a.onnx):
-        name = "IT_" + re.sub(r"\W", "_", os.path.splitext(os.path.basename(path))[0])
+    for i, spec in enumerate(a.onnx):
+        path, _, window = spec.partition("@")  # clip.onnx@t0:t1 plays one segment (deploy/find_segments.py)
+        t0, t1 = (window.split(":") + [""])[:2] if window else ("", "")
+        start = float(t0) if t0 else a.time_start
+        stop = float(t1) if t1 else a.time_end
+        name = "IT_" + re.sub(r"\W", "_", os.path.splitext(os.path.basename(path))[0]) + (f"_{int(start)}s" if window else "")
         enabled.append(f"    {name}:\n      id: {101 + i}\n      type: InstantTrack")
         if i < len(JOY):
             vel_joy.append(f"      {name}: {JOY[i]}")
         vel_kb.append(f'      {name}: "{KEYS[i]}"')
-        end = f"    time_end: {a.time_end}\n" if a.time_end is not None else ""
-        states.append(STATE.format(state=name, policy=os.path.relpath(path, a.root), start=a.time_start, end=end,
+        end = f"    time_end: {stop}\n" if stop is not None else ""
+        states.append(STATE.format(state=name, policy=os.path.relpath(path, a.root), start=start, end=end,
                                    prelude=a.prelude_s, hold=a.hold_s, log=str(a.log).lower()))  # fmt: skip
         print(f"  key {KEYS[i]}" + (f" / {JOY[i]}" if i < len(JOY) else "") + f": {name}")
     text = HEADER.format(enabled="\n".join(enabled), vel_joy="\n".join(vel_joy), vel_kb="\n".join(vel_kb)) + "".join(states)

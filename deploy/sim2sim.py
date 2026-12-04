@@ -292,6 +292,7 @@ def main():
     q_des = robot.state().q
     errs_q, errs_body, tau_sat, steps = [], [], [], 0
     max_tilt, trip_at = 0.0, None
+    xy0, travel = None, 0.0  # max horizontal pelvis distance from where the policy took over (floor space used)
     next_push = a.push_every_s if a.push_every_s > 0 else None
     t0_wall = time.perf_counter()
     first = True
@@ -336,6 +337,9 @@ def main():
         # > 0.8 against the reference (instanttrack.mdp.RewardCfg); also record when an absolute tilt check would trip
         R_ref = quat_to_mat(ref["body_quat_w"][0])
         Rr = quat_to_mat(robot.d.qpos[robot.root_q + 3 : robot.root_q + 7])
+        if xy0 is None:
+            xy0 = robot.d.xpos[robot.pelvis][:2].copy()
+        travel = max(travel, float(np.linalg.norm(robot.d.xpos[robot.pelvis][:2] - xy0)))
         tilt = robot.tilt()
         max_tilt = max(max_tilt, tilt)
         if trip_at is None and tilt > a.max_tilt:
@@ -351,6 +355,7 @@ def main():
         "target_s": round(((ctrl.f1 - ctrl.f0) + 1) * pol.dt, 2), "failed": failed, "why": why,
         "joint_rmse_deg": float(np.degrees(np.mean(errs_q))) if errs_q else None,
         "body_pos_err_cm": float(100 * np.mean(errs_body)) if errs_body else None,
+        "travel_m": round(travel, 2),
         "max_tilt_deg": round(float(np.degrees(max_tilt)), 1),
         "abs_tilt_trip_s": trip_at,
         "torque_saturated_frac": float(np.mean(tau_sat)) if tau_sat else None,

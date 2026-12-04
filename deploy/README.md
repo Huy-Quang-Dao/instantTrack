@@ -107,6 +107,19 @@ in its window `7` / `8` still shorten / lengthen the band, `9` toggles it, Backs
 The FSM, the safety checks, the timing and the DDS messages are those of the robot; only the robot is simulated.
 The motion state logs every step to `log/<state>_<time>.csv` when `log: true` (`make_config.py --log`).
 
+## Motions for a small space
+
+LAFAN1 clips are minutes long and travel across a room. `deploy/find_segments.py` finds the parts that stay within
+a radius of where they start (default 1 m, 10-30 s) and start calm and upright, so that the policy can take over
+from Velocity standing still; `make_config.py clip.onnx@t0:t1` plays one segment per key (the same ONNX, from
+`time_start` to `time_end`). Check each segment in `sim2sim.py --start t0 --seconds D`: `travel_m` is the floor
+radius the simulated robot actually used (tracking adds some drift to the reference's).
+
+```bash
+python deploy/find_segments.py data/lafan1_b48/*.csv --radius 1.0 --min_s 10 --max_s 30
+python deploy/make_config.py $G1/config/policy/instanttrack/dance2_subject1.onnx@9.5:22.7 ... --root $G1 --out $G1/config/config.yaml
+```
+
 ## Keys and buttons
 
 ```
