@@ -21,7 +21,7 @@ import sys
 import time
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--robot", type=str, default="g1", help="robot package under instanttrack/ (g1)")
+parser.add_argument("--robot", type=str, default=None, help="robot package under instanttrack/ (default: the run's robot, else g1)")
 parser.add_argument("--run_dir", type=str, required=True)
 parser.add_argument("--watch", action="store_true")
 parser.add_argument("--ckpt", type=str, default=None, help="evaluate one checkpoint")
@@ -77,7 +77,8 @@ def transfer_dr(target: RobotSpec, source: RobotSpec, parts: str = "all") -> Rob
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.manual_seed(args.seed)
 dev = "cuda:0"
-robot = get_robot(args.robot)
+_run_json = os.path.join(args.run_dir, "args.json")
+robot = get_robot(args.robot or (json.load(open(_run_json)).get("robot", "g1") if os.path.exists(_run_json) else "g1"))
 if args.dr_from:
     robot = transfer_dr(robot, robot if args.dr_from == "self" else get_robot(args.dr_from), args.dr_parts)
     print("pd_gain_scale on this robot:", robot.dr.pd_gain_scale)

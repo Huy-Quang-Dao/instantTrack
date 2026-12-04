@@ -18,3 +18,8 @@ results/analysis/
 # virtual environment
 .venv/
 /data
+
+# deployment: upstream clones and builds (deploy/setup.sh), generated models
+/deploy/third_party/
+/deploy/models/
+MUJOCO_LOG.TXT

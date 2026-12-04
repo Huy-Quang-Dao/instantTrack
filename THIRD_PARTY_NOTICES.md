@@ -59,3 +59,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Unitree Robotics: unitree_rl_lab, unitree_mujoco
+
+`deploy/` builds on Unitree's public deployment code, cloned from GitHub at pinned commits by `deploy/setup.sh`
+(not vendored):
+
+- [unitree_rl_lab](https://github.com/unitreerobotics/unitree_rl_lab) (Apache License 2.0, Copyright (c) 2025
+  Unitree Robotics). `deploy/unitree_rl_lab/` holds modified copies of three of its files, each marked with what
+  changed (`deploy/include/FSM/FSMState.h`: keyboard transitions; `deploy/include/isaaclab/devices/keyboard/keyboard.h`:
+  no key replay on closed input; `deploy/robots/g1_29dof/main.cpp`, `CMakeLists.txt`: the new state, build paths),
+  next to new InstantTrack files (`State_InstantTrack`, `InstantTrackObs.h`, the parity test) under this repository's
+  MIT License. The Apache License 2.0 text: https://www.apache.org/licenses/LICENSE-2.0.
+- [unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco) (BSD 3-Clause, Copyright (c) 2016-2024
+  HangZhou YuShu TECHNOLOGY CO.,LTD.). `deploy/unitree_mujoco.patch` modifies its simulator (G1 scene settings and
+  a self-releasing elastic band).
+- The nominal joint friction of `src/instanttrack/g1_real` follows the actuator model of unitree_rl_lab
+  (`unitree_actuators.py`).

@@ -1,0 +1,104 @@
+diff --git a/simulate/config.yaml b/simulate/config.yaml
+index ba10638..48c5f70 100644
+--- a/simulate/config.yaml
++++ b/simulate/config.yaml
+@@ -1,7 +1,7 @@
+-robot: "go2"  # Robot name, "go2", "b2", "b2w", "h1", "go2w", "g1", "h2", "as2"
+-robot_scene: "scene.xml" # Robot scene, /unitree_robots/[robot]/scene.xml 
++robot: "g1"  # Robot name
++robot_scene: "scene_29dof.xml" # Robot scene
+ 
+-domain_id: 1  # Domain id
++domain_id: 0  # Domain id (g1_ctrl uses 0)
+ interface: "lo" # Interface 
+ # DDS IDL type: -1 auto, 0 unitree_go, 1 unitree_hg. Auto selects unitree_hg for as2.
+ idl_type: -1
+@@ -13,4 +13,6 @@ joystick_bits: 16 # Some game controllers may only have 8-bit accuracy
+ 
+ print_scene_information: 1 # Print link, joint and sensors information of robot
+ 
+-enable_elastic_band: 0 # Virtual spring band, used for lifting h1
++enable_elastic_band: 1 # Virtual spring band holding the torso (keys: 7 shorter, 8 longer, 9 release)
++band_length: 1.1 # initial rope length (m): the feet stand on the ground, the band carries about half the weight
++band_auto_release: 1 # release the band when the controller switches to walking/policy gains (Velocity, a motion)
+diff --git a/simulate/src/main.cc b/simulate/src/main.cc
+index db38cb2..c7b0742 100755
+--- a/simulate/src/main.cc
++++ b/simulate/src/main.cc
+@@ -488,6 +488,14 @@ namespace
+                 // elastic band on base link
+                 if (param::config.enable_elastic_band == 1)
+                 {
++                  if (elastic_band.enable_ && param::config.band_auto_release == 1 && g_policy_gains)
++                  {
++                    elastic_band.enable_ = false;
++                    d->xfrc_applied[param::config.band_attached_link] = 0;
++                    d->xfrc_applied[param::config.band_attached_link + 1] = 0;
++                    d->xfrc_applied[param::config.band_attached_link + 2] = 0;
++                    std::cout << "elastic band released: the controller's walking/policy gains are active" << std::endl;
++                  }
+                   if (elastic_band.enable_)
+                   {
+                     std::vector<double> x = {d->qpos[0], d->qpos[1], d->qpos[2]};
+@@ -591,6 +599,7 @@ void *UnitreeSdk2BridgeThread(void *arg)
+     body_id = mj_name2id(m, mjOBJ_BODY, "base_link");
+   }
+   param::config.band_attached_link = 6 * body_id;
++  elastic_band.length_ = param::config.band_length;
+ 
+   std::unique_ptr<UnitreeSDK2BridgeBase> interface = nullptr;
+   int idl_type = param::IDL_AUTO;
+diff --git a/simulate/src/param.h b/simulate/src/param.h
+index f730e03..7455030 100644
+--- a/simulate/src/param.h
++++ b/simulate/src/param.h
+@@ -60,6 +60,8 @@ inline struct SimulationConfig
+ 
+     int enable_elastic_band;
+     int band_attached_link = 0;
++    double band_length = 0.0;     // initial rope length (m); keys 7/8 still shorten/lengthen it
++    int band_auto_release = 0;    // 1: release the band once the controller commands walking/policy gains
+ 
+     void load_from_yaml(const std::string &filename)
+     {
+@@ -80,6 +82,8 @@ inline struct SimulationConfig
+             joystick_bits = cfg["joystick_bits"].as<int>();
+             print_scene_information = cfg["print_scene_information"].as<int>();
+             enable_elastic_band = cfg["enable_elastic_band"].as<int>();
++            if (cfg["band_length"]) band_length = cfg["band_length"].as<double>();
++            if (cfg["band_auto_release"]) band_auto_release = cfg["band_auto_release"].as<int>();
+         }
+         catch(const std::exception& e)
+         {
+diff --git a/simulate/src/unitree_sdk2_bridge.h b/simulate/src/unitree_sdk2_bridge.h
+index 7c13289..7b54033 100644
+--- a/simulate/src/unitree_sdk2_bridge.h
++++ b/simulate/src/unitree_sdk2_bridge.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <atomic>
+ 
+ #include <mujoco/mujoco.h>
+ 
+@@ -148,6 +149,10 @@ protected:
+     }
+ };
+ 
++// set by the bridge when the controller commands a hip stiffness between Passive's 0 and FixStand's 100
++// (Unitree's walking policy or a tracking policy has taken over): the elastic band can be released
++inline std::atomic<bool> g_policy_gains{false};
++
+ template <typename LowCmd_t, typename LowState_t>
+ class RobotBridge : public UnitreeSDK2BridgeBase
+ {
+@@ -184,6 +189,10 @@ public:
+                                     m.kp() * (m.q() - mj_data_->sensordata[i]) +
+                                     m.kd() * (m.dq() - mj_data_->sensordata[i + num_motor_]);
+             }
++            if (num_motor_ > 0) {
++                const float kp0 = lowcmd->msg_.motor_cmd()[0].kp();
++                if (kp0 > 0.0f && kp0 < 90.0f) g_policy_gains = true;
++            }
+         }
+ 
+         // lowstate

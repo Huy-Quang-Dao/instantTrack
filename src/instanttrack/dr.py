@@ -50,6 +50,12 @@ class DomainRandCfg:
     armature_range: tuple[float, float] | None = None
     damping_range: tuple[float, float] | None = None
     """Per-joint scale of the rotor armature / passive joint damping, per episode."""
+    frictionloss_scale_range: tuple[float, float] | None = None
+    """Per-joint scale of the model's dry friction loss, per episode (for a model with nominal friction)."""
+    damping_abs_range: tuple[float, float] | None = None
+    frictionloss_range: tuple[float, float] | None = None
+    """Per-joint absolute passive damping (N m s/rad) / dry friction loss (N m), per episode: the training model has
+    neither, a real joint has both (a scale of the model's zero default would stay zero)."""
     push_interval_s: tuple[float, float] | None = None
     push_velocity: tuple[float, ...] = (0.0,) * 6
     """Root velocity kick (x, y, z, roll, pitch, yaw half-ranges) every push_interval_s."""
@@ -112,6 +118,15 @@ class XiLayout:
             add("armature", [sum(c.armature_range) / 2] * J, [(c.armature_range[1] - c.armature_range[0]) / 2] * J)
         if c.damping_range is not None:
             add("damping", [sum(c.damping_range) / 2] * J, [(c.damping_range[1] - c.damping_range[0]) / 2] * J)
+        if c.frictionloss_scale_range is not None:
+            lo, hi = c.frictionloss_scale_range
+            add("frictionloss_scale", [(lo + hi) / 2] * J, [max((hi - lo) / 2, 1e-6)] * J)
+        if c.damping_abs_range is not None:
+            lo, hi = c.damping_abs_range
+            add("damping_abs", [(lo + hi) / 2] * J, [max((hi - lo) / 2, 1e-6)] * J)
+        if c.frictionloss_range is not None:
+            lo, hi = c.frictionloss_range
+            add("frictionloss", [(lo + hi) / 2] * J, [max((hi - lo) / 2, 1e-6)] * J)
         if s.imu is not None:
             add("imu_tilt", [0.0, 0.0], [max(s.imu.tilt, 1e-6)] * 2)
             add("gyro_bias", [0.0] * 3, [max(s.imu.gyro_bias, 1e-6)] * 3)
@@ -173,6 +188,17 @@ class DomainRandomizer:
         if c.damping_range is not None:
             cfg = SceneEntityCfg("robot", joint_names=(".*",))
             self._terms.append((dr.joint_damping, cfg, dict(ranges=c.damping_range, operation="scale", shared_random=False)))
+        if c.damping_abs_range is not None:
+            assert c.damping_range is None, "damping_range and damping_abs_range are exclusive"
+            cfg = SceneEntityCfg("robot", joint_names=(".*",))
+            self._terms.append((dr.joint_damping, cfg, dict(ranges=c.damping_abs_range, operation="abs", shared_random=False)))
+        if c.frictionloss_range is not None:
+            assert c.frictionloss_scale_range is None, "frictionloss_range and frictionloss_scale_range are exclusive"
+            cfg = SceneEntityCfg("robot", joint_names=(".*",))
+            self._terms.append((dr.joint_friction, cfg, dict(ranges=c.frictionloss_range, operation="abs", shared_random=False)))
+        if c.frictionloss_scale_range is not None:
+            cfg = SceneEntityCfg("robot", joint_names=(".*",))
+            self._terms.append((dr.joint_friction, cfg, dict(ranges=c.frictionloss_scale_range, operation="scale", shared_random=False)))
         fields = {"geom_friction"}
         if c.com_mass_range is None and not eval_mode:
             fields.add("body_ipos")
@@ -198,9 +224,12 @@ class DomainRandomizer:
             sim.model.body_ipos[:, self.com_body_id] = default_com + com
         if "com_mass" in self.layout.slices:
             xi[:, self.layout.slices["com_mass"]] = 1.0
-        for name in ("link_mass", "kp", "kd", "armature", "damping"):
+        for name in ("link_mass", "kp", "kd", "armature", "damping", "frictionloss_scale"):
             if name in self.layout.slices:
                 xi[:, self.layout.slices[name]] = 1.0
+        for name in ("damping_abs", "frictionloss"):  # the model's defaults (zero) until the first episode reset
+            if name in self.layout.slices:
+                xi[:, self.layout.slices[name]] = 0.0
         if "solref" in self.layout.slices:
             xi[:, self.layout.slices["solref"]] = sim.get_default_field("geom_solref")[self.solref_geoms[0]]
         if "qd_tau_scale" in self.layout.slices:
@@ -240,17 +269,25 @@ class DomainRandomizer:
             b = self.link_body_ids
             xi[env_ids, L.slices["link_mass"]] = sim.model.body_mass[env_ids[:, None], b] / sim.get_default_field("body_mass")[b]
         if c.pd_gain_scale:
-            kp = torch.ones(n, self.J, device=dev)
-            kd = torch.ones(n, self.J, device=dev)
-            for act in env.robot.actuators:
-                kp[:, act.target_ids] = act.stiffness[env_ids] / act.default_stiffness[env_ids]
-                kd[:, act.target_ids] = act.damping[env_ids] / act.default_damping[env_ids]
+            # position actuators, one per joint in joint order: kp in gainprm[0] (= -biasprm[1]), kd in -biasprm[2]
+            ctrl = torch.cat([torch.as_tensor(act.global_ctrl_ids, device=dev).reshape(-1) for act in env.robot.actuators])
+            assert len(ctrl) == self.J, "pd_gain_scale expects one position actuator per joint"
+            g0, b0 = sim.get_default_field("actuator_gainprm"), sim.get_default_field("actuator_biasprm")
+            kp = sim.model.actuator_gainprm[env_ids[:, None], ctrl, 0] / g0[ctrl, 0]
+            kd = sim.model.actuator_biasprm[env_ids[:, None], ctrl, 2] / b0[ctrl, 2]
             xi[env_ids, L.slices["kp"]], xi[env_ids, L.slices["kd"]] = kp, kd
         if c.armature_range is not None:
             xi[env_ids, L.slices["armature"]] = sim.model.dof_armature[env_ids[:, None], self.dof_ids] / sim.get_default_field("dof_armature")[self.dof_ids]
         if c.damping_range is not None:
             default = sim.get_default_field("dof_damping")[self.dof_ids]
             xi[env_ids, L.slices["damping"]] = torch.where(default > 0, sim.model.dof_damping[env_ids[:, None], self.dof_ids] / default.clamp(min=1e-9), 1.0)
+        if c.damping_abs_range is not None:
+            xi[env_ids, L.slices["damping_abs"]] = sim.model.dof_damping[env_ids[:, None], self.dof_ids]
+        if c.frictionloss_range is not None:
+            xi[env_ids, L.slices["frictionloss"]] = sim.model.dof_frictionloss[env_ids[:, None], self.dof_ids]
+        if c.frictionloss_scale_range is not None:
+            default = sim.get_default_field("dof_frictionloss")[self.dof_ids]
+            xi[env_ids, L.slices["frictionloss_scale"]] = torch.where(default > 0, sim.model.dof_frictionloss[env_ids[:, None], self.dof_ids] / default.clamp(min=1e-9), 1.0)
         # sensing terms (they shape what the policy reads, so the world model and critic get them too)
         s = self.spec.sensing
         if s.imu is not None:

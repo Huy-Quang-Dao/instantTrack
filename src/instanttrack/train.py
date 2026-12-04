@@ -283,7 +283,7 @@ def _wm_rollout(s, a, a_prev, xi):
     return tuple(torch.stack([P[i] for P in preds], 1) for i in range(6))  # (B, k, ...)
 
 
-FEET = [robot.tracked_bodies.index(b) for b in ("left_ankle_roll_link", "right_ankle_roll_link")] if robot.name == "g1" else []
+FEET = [robot.tracked_bodies.index(b) for b in ("left_ankle_roll_link", "right_ankle_roll_link")] if robot.name in ("g1", "g1_real") else []
 mdp.feet = FEET
 assert args.contact_reward == 0 or FEET, "--contact_reward needs foot bodies (g1)"
 if args.ref_contact_fix:
@@ -395,7 +395,7 @@ def set_requires_grad(m: nn.Module, flag: bool):
 
 
 # ------------------------------------------------------------------------------------------------
-mirror = Mirror(robot, layout.slices, dev) if args.wm_mirror > 0 else None
+mirror = Mirror(robot, layout.slices, dev, layout.link_bodies) if args.wm_mirror > 0 else None
 
 
 def _mirror_windows(w: dict, n: int) -> dict:

@@ -15,7 +15,7 @@ import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--run_dir", type=str, required=True)
-parser.add_argument("--robot", type=str, default="g1")
+parser.add_argument("--robot", type=str, default=None, help="default: the run's robot (args.json), else g1")
 parser.add_argument("--group", type=int, default=13, help="checkpoints evaluated together")
 parser.add_argument("--reps", type=int, default=1,
                     help="independent replicas of every clip per checkpoint (the simulator is not bitwise "
@@ -35,9 +35,9 @@ from instanttrack.robot import get_robot
 
 torch.backends.cuda.matmul.allow_tf32 = True
 dev = "cuda:0"
-robot = get_robot(args.robot)
-kin = Kinematics(robot, dev)
 _run_args = json.load(open(os.path.join(args.run_dir, "args.json"))) if os.path.exists(os.path.join(args.run_dir, "args.json")) else {}
+robot = get_robot(args.robot or _run_args.get("robot", "g1"))
+kin = Kinematics(robot, dev)
 motion = MotionLib.from_dir(_run_args.get("motion_dir") or robot.motion_dir, robot, kin, dev)  # the run's own motion set
 check_pruned(_run_args, nets_only=True, what=args.run_dir)
 mdp = MDP(kin, motion, torch.tensor(robot.default_joint_pos_list(), device=dev), XiLayout(robot, dev).dim, robot.sensing)

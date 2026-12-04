@@ -15,7 +15,10 @@ _FLIP_TYPES = ("roll", "yaw")
 
 
 class Mirror:
-    def __init__(self, robot: RobotSpec, xi_slices: dict, device: str):
+    PER_JOINT = ("kp", "kd", "armature", "damping", "damping_abs", "frictionloss", "frictionloss_scale")
+    """Per-joint sim-context entries (positive scales or magnitudes): mirrored by swapping left and right."""
+
+    def __init__(self, robot: RobotSpec, xi_slices: dict, device: str, link_bodies: list[str] | None = None):
         names = list(robot.joint_names)
         perm, sign = [], []
         for n in names:
@@ -26,7 +29,12 @@ class Mirror:
         self.sign = torch.tensor(sign, device=device)
         self.M = torch.diag(torch.tensor([1.0, -1.0, 1.0], device=device))
         self.xi_slices = xi_slices
-        unknown = set(xi_slices) - {"friction", "joint_offset", "com"}
+        self.body_perm = None
+        if "link_mass" in xi_slices:
+            assert link_bodies is not None, "link_mass in the sim context needs the link body names"
+            swap = lambda n: n.replace("left_", "@").replace("right_", "left_").replace("@", "right_")  # noqa: E731
+            self.body_perm = torch.tensor([link_bodies.index(swap(b)) for b in link_bodies], device=device)
+        unknown = set(xi_slices) - {"friction", "joint_offset", "com", "com_mass", "link_mass", *self.PER_JOINT}
         assert not unknown, f"mirror of sim-context entries {unknown} not defined"
 
     def joints(self, x: torch.Tensor) -> torch.Tensor:
@@ -43,4 +51,11 @@ class Mirror:
         out[..., sl] = self.joints(xi[..., sl])
         c = self.xi_slices["com"]
         out[..., c.start + 1] = -xi[..., c.start + 1]  # lateral COM offset
+        for name in self.PER_JOINT:
+            if name in self.xi_slices:
+                sl = self.xi_slices[name]
+                out[..., sl] = xi[..., sl][..., self.perm]
+        if self.body_perm is not None:
+            sl = self.xi_slices["link_mass"]
+            out[..., sl] = xi[..., sl][..., self.body_perm]
         return out

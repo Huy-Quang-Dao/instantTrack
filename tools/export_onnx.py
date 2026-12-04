@@ -12,7 +12,8 @@ Outputs: actions (1, J)         joint targets are q0 + action_scale * actions
                                 (1, B, .): the reference at time_step (tracked bodies, body 0 = root)
          next_anchor_quat_w (1, 4)  root orientation at time_step + 1: the reference the next
                                 observation's relative orientation is taken against
-PD gains, default pose, action scale and the observation layout are in the ONNX metadata.
+PD gains, default pose, action scale, joint position limits and the observation layout are in the ONNX metadata
+(``run_path`` keeps only the run directory's name and the checkpoint file, no absolute path).
 
 Usage: python tools/export_onnx.py --robot g1 --ckpt logs/<run>/ckpt_003500.pt \
            --motion data/lafan1_g1/dance1_subject2.csv --out logs/<run>/dance1_subject2.onnx
@@ -58,13 +59,14 @@ class PolicyWithMotion(nn.Module):
         return a, self.q[f], self.qd[f], self.body_p[f], self.body_quat[f], self.body_v[f], self.body_w[f], self.body_quat[f1, 0]
 
 
-def pd_gains(robot: RobotSpec) -> tuple[list[float], list[float]]:
+def pd_gains(robot: RobotSpec) -> tuple[list[float], list[float], list[float], list[float]]:
+    """Per joint: stiffness, damping, effort limit and reflected armature of the training actuators."""
     acts = robot.robot_cfg().articulation.actuators
-    kp, kd = [], []
+    kp, kd, effort, arm = [], [], [], []
     for n in robot.joint_names:
         act = next(a for a in acts if any(re.fullmatch(p, n) for p in a.target_names_expr))
-        kp.append(act.stiffness), kd.append(act.damping)
-    return kp, kd
+        kp.append(act.stiffness), kd.append(act.damping), effort.append(act.effort_limit), arm.append(act.armature)
+    return kp, kd, effort, arm
 
 
 def main():
@@ -79,7 +81,8 @@ def main():
     robot = get_robot(a.robot)
     ck = torch.load(a.ckpt, map_location=dev)
     K, Hh = ck["args"]["goal_frames"], ck["args"]["hist"]
-    motion = MotionLib([a.motion], Kinematics(robot, dev), dev, robot.load_motion)
+    kin = Kinematics(robot, dev)
+    motion = MotionLib([a.motion], kin, dev, robot.load_motion)
     networks.AMP_DTYPE = None  # fp32 graph (training ran the MLPs under bf16 autocast)
     widths = lambda key: tuple(int(x) for x in ck["args"].get(key, "2048,1024,512,256").split(","))  # noqa: E731
     pi = Policy(obs_dim(robot.num_joints), motion.goal_dim(K), robot.num_joints, hist=Hh, enc_hidden=widths("enc_hidden"),
@@ -92,16 +95,20 @@ def main():
     torch.onnx.export(model, (obs, t), a.out, input_names=["obs_history", "time_step"], output_names=OUTPUTS,
                       opset_version=18, dynamo=False)  # fmt: skip
 
-    kp, kd = pd_gains(robot)
+    kp, kd, effort, arm = pd_gains(robot)
     fmt = lambda xs: ",".join(f"{float(x):.6g}" for x in xs)  # noqa: E731
     meta = {
-        "run_path": os.path.abspath(a.ckpt),
+        "run_path": os.path.join(os.path.basename(os.path.dirname(os.path.abspath(a.ckpt))), os.path.basename(a.ckpt)),
         "motion": os.path.splitext(os.path.basename(a.motion))[0],
         "motion_num_frames": str(motion.num_frames),
         "joint_names": ",".join(robot.joint_names),
         "joint_stiffness": fmt(kp),
         "joint_damping": fmt(kd),
+        "joint_effort_limit": fmt(effort),
+        "joint_armature": fmt(arm),
         "default_joint_pos": fmt(robot.default_joint_pos_list()),
+        "joint_pos_lower": fmt(kin.q_lo.tolist()),
+        "joint_pos_upper": fmt(kin.q_hi.tolist()),
         "action_scale": fmt(robot.action_scale_list()),
         "command_names": "motion",
         "observation_names": "joint_pos,joint_vel,base_ang_vel,projected_gravity,actions,motion_anchor_ori_b",
