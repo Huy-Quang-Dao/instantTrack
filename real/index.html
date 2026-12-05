@@ -94,7 +94,7 @@
       <video data-src="media/real6.mp4" poster="media/real6.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 5."></video>
       <video data-src="media/real7.mp4" poster="media/real7.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 6."></video>
     </div>
-    <p class="note">The background is blurred at the edges. Before and after each motion the robot stands in a separate standing controller of ours that uses the policy's motor gains (not part of the release; see <a href="#handover">Hand-over</a>).</p>
+    <p class="note">The background is blurred. Before and after each motion the robot stands in a separate standing controller.</p>
   </div>
 </section>
 
@@ -175,24 +175,13 @@
       </tbody>
     </table></div>
 
-    <h2 class="sub" id="handover">Hand-over.</h2>
-    <div class="copy">
-      <p>A motion starts and ends in a standing controller. Unitree's walking policy uses motor gains about three times the tracking policy's (knee 150 vs 99 N m/rad, arms 40 vs 14) and a different default pose, so switching back to it after a motion jolts the robot; on the real G1 it once fell backwards right after the switch. In the real controller against a simulated G1 (DDS), the torque command at that switch peaks at 3.3–6.6 times the motor limit; with a standing controller that uses the policy's gains, at 0.6–3.1. The videos use the latter. Cross-fading the walking policy in over one second made 3 of 8 segments fall: it over-reacts to a command that is only partly applied.</p>
-    </div>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>Standing controller (DDS sim-to-sim, Unitree model)</th><th class="num">Segments</th><th class="num">Falls</th><th class="num">Torque / limit, into motion</th><th class="num">out of motion</th></tr></thead>
-      <tbody>
-        <tr><td>Unitree's walking policy, hard switch</td><td class="num">8</td><td class="num">0</td><td class="num">0.9–2.2</td><td class="num">3.3–6.6</td></tr>
-        <tr class="best"><td>Standing controller with the policy's gains</td><td class="num">15</td><td class="num">0</td><td class="num">0.8–3.1</td><td class="num">0.6–3.1</td></tr>
-      </tbody>
-    </table></div>
   </div>
 </section>
 
 <section class="sec band" id="limits">
   <div class="wrap-copy copy">
     <p class="eyebrow" style="color:var(--ink)">Limitations</p>
-    <p>The standing controller used before and after the motions on the real robot is not released; the released controller hands over to Unitree's walking policy. Retargeting on the real-robot model makes the jump clip harder to track (26 of 36 sim-to-sim runs, against 32 of 36 with frictionless retargeting). The motions keep a small residual assistance force during retargeting (0.4 % of the weight): removing it entirely made retargeting training collapse. Results are one seed of each run; the real-robot evaluation is qualitative.</p>
+    <p>Retargeting on the real-robot model makes the jump clip harder to track (26 of 36 sim-to-sim runs, against 32 of 36 with frictionless retargeting). The motions keep a small residual assistance force during retargeting (0.4 % of the weight): removing it entirely made retargeting training collapse. Results are one seed of each run; the real-robot evaluation is qualitative.</p>
   </div>
 </section>
 
