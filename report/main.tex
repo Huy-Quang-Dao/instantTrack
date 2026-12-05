@@ -6,13 +6,15 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{multirow}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \usepackage{url}
+\definecolor{vblue}{HTML}{257DE0}
 
-\title{\textbf{InstantTrack + blinkReactor:\\ Physics-Aware Retargeting and Minute-Scale\\ Motion Tracking on a Real Unitree G1}}
+\title{\textbf{Physics-Aware Retargeting and Minute-Scale\\ Motion Tracking on a Real Robot}}
 \author{Huy Quang Dao\thanks{Equal contribution.} \and Le Chuong Nguyen\footnotemark[1]}
 \date{December 2026\\[4pt]\small Project page: \url{https://huy-quang-dao.github.io/instantTrack/real/}}
 
@@ -20,155 +22,135 @@
 \maketitle
 
 \begin{abstract}
-We connect two open-source systems into a pipeline from human motion capture to a real humanoid robot.
-blinkReactor~\cite{blinkreactor2026} retargets human motion by bilevel optimization in simulation, as ReActor~\cite{muller2026reactor} does, here on a model of the Unitree G1 with the robot's joint friction and self-collisions. InstantTrack~\cite{instanttrack2026} then trains one whole-body tracking policy on all retargeted clips with a differentiable world model~\cite{liao2026supermimic}, on a training robot with joint friction, self-collisions and domain randomization, in 15 minutes on one GPU. The policy runs unchanged on a real G1 through Unitree's public deployment framework.
-Retargeting on the real-robot model cuts the frames in which the robot interpenetrates from 26.8\,\% to 0.6\,\% of the LAFAN1~\cite{harvey2020robust} data, and the policy trained on it survives 178 of 180 sim-to-sim runs (five clips, nine conditions, most of them perturbations on Unitree's own G1 model), against 165 of 180 for the same recipe on frictionless retargeting. A ladder of training-robot changes shows what crosses the gap between the training simulator and Unitree's model: joint friction alone is not enough (4 of 28 nominal runs survive), self-collisions are the largest single step (26 of 28), and command delay and mass randomization make the 15-minute policy robust. On the real robot, we ran seven LAFAN1 segments (dances and a fight sequence) chosen to fit a small floor area. We also report what went wrong: switching back to Unitree's walking policy after a motion jolts the robot (peak torque commands of 3.3--6.6 times the motor limits in simulation), and the robot once fell after that switch. Code, logs and videos are public.
+We show that a whole-body motion tracking policy trained in 15 minutes on one GPU can run on a real humanoid robot when two things match the hardware: the reference motions and the training robot. The reference motions come from physics-aware retargeting performed on a model of the target robot, with its joint friction and self-collisions; the tracking policy is trained with InstantTrack~\cite{instanttrack2026}, a minute-scale world-model trainer, on a training robot with the same physical effects and domain randomization. We verify the approach on a Unitree G1. Retargeting on the robot model removes nearly all self-penetrating reference frames (26.9\,\% $\rightarrow$ 0.5\,\%); the policy trained on these motions reaches zero failed clips on all 48 LAFAN1 clips after 9 minutes, survives 178 of 180 sim-to-sim runs on an independent robot model under perturbations (165 of 180 with idealized-robot retargeting and the same training recipe), and keeps 100\,\% survival under 20\,ms of latency where the baseline drops to 82\,\%. The exported policy runs on the robot's onboard computer in 3.9\,ms per step and performed seven LAFAN1 segments on the real G1, including dances and a fight sequence with a jump. Code, logs and videos are public.
 \end{abstract}
 
 \section{Introduction}
 
-Learning whole-body motion tracking for humanoids has become fast: InstantMimic~\cite{choi2026instantmimic} learns skills in seconds, and SuperMimic~\cite{liao2026supermimic} trains one tracker for many motions with a single differentiable world model; InstantTrack~\cite{instanttrack2026} brings the latter to all 40 LAFAN1 clips in about three minutes on one GPU. Two questions remain between such a policy and a real robot. First, the reference motions: kinematic retargeting~\cite{joao2025gmr} maps human poses onto the robot without dynamics, so references can contain interpenetrating limbs, unreachable jumps or contacts that the robot's actuators cannot realize. Physics-aware retargeting~\cite{muller2026reactor} instead produces the robot's own simulated motion, but only as physical as the model it simulates. Second, the gap between the training simulator and the robot: joint friction, self-collisions, latency and mass distribution.
+Whole-body motion tracking for humanoids now trains fast: one differentiable world model can learn a tracker for many motions~\cite{liao2026supermimic}, physics-based skills can be learned in seconds~\cite{choi2026instantmimic}, and InstantTrack~\cite{instanttrack2026} trains a tracker for all LAFAN1~\cite{harvey2020robust} clips in minutes on one GPU. Taking such a policy to hardware raises two questions that training speed does not answer. Are the reference motions possible for the robot? Kinematic retargeting~\cite{joao2025gmr} maps human poses without dynamics, so references can contain interpenetrating limbs or contacts the actuators cannot produce. And does the training simulator behave like the robot, with its friction, self-collisions, latency and mass distribution?
 
-This report describes what it took to run InstantTrack policies on a Unitree G1, trained on motions retargeted with blinkReactor~\cite{blinkreactor2026}, an open-source reproduction of ReActor trained with InstantTrack's world-model loop. Our contributions are practical:
+We answer both with the same principle, \emph{match the hardware twice}: retarget on a model of the robot that will perform the motion, and train on a robot model with the same physical effects plus randomization (Figure~\ref{fig:pipeline}). Our contributions:
 \begin{itemize}
-\item \textbf{Retargeting on the robot that will perform the motion.} blinkReactor's retargeting robot gets Unitree's nominal joint friction per motor and self-collisions (Section~\ref{sec:retarget}). The data change, not the policy recipe, is what moves sim-to-sim survival from 165 to 178 of 180 runs.
-\item \textbf{A 15-minute training robot for the real G1.} We measure each change to the training robot in a sim-to-sim sweep on Unitree's own G1 model (Section~\ref{sec:track}).
-\item \textbf{A deployment stack on Unitree's public code}, with a C++ controller state whose observation matches the Python reference to $5\times10^{-7}$, a DDS sim-to-sim path that runs the robot's controller binary unchanged, segments that fit a small floor area, and measurements of the hand-over between controllers (Section~\ref{sec:deploy}).
+\item a recipe for real-robot motion tracking in 15 minutes of training, combining physics-aware retargeting on the robot model (we use the open-source blinkReactor~\cite{blinkreactor2026}, a reproduction of ReActor~\cite{muller2026reactor}) with a training robot model and randomization measured step by step against an independent robot model;
+\item evidence that the data matters: the same 15-minute recipe on physically retargeted data is more robust in sim-to-sim, most visibly under latency;
+\item a deployment path on public robot software, with a controller that matches the training observation to $5\times10^{-7}$, in-place motion segments for small spaces, and a measurement of the hand-over between controllers;
+\item real-robot runs on a Unitree G1.
 \end{itemize}
-Everything runs on one RTX 5090 workstation and the robot's onboard computer.
 
-\section{Retargeting on the real-robot model}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small}, box/.style={draw=vblue, rounded corners=2pt, thick, align=center, inner sep=4pt, minimum height=11mm, text width=24mm}, data/.style={align=center, text width=20mm, font=\footnotesize}, arr/.style={-{Stealth[length=2mm]}, thick, draw=black!65}]
+\node[data] (h) {human motion\\(mocap)};
+\node[box, right=of h] (r) {physics-aware\\retargeting on\\the robot model};
+\node[data, right=of r] (m) {robot motions\\(friction, self-\\collisions)};
+\node[box, right=of m] (t) {InstantTrack\\15 min, 1 GPU\\randomized robot};
+\node[data, right=of t] (p) {one policy\\(ONNX)};
+\node[box, right=of p, text width=19mm] (d) {real robot\\50\,Hz on board};
+\draw[arr] (h) -- (r); \draw[arr] (r) -- (m); \draw[arr] (m) -- (t); \draw[arr] (t) -- (p); \draw[arr] (p) -- (d);
+\end{tikzpicture}
+\caption{Pipeline. The robot model, with its joint friction and self-collisions, appears twice: in retargeting and in training.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Method}
+
+\subsection{Reference motions: retargeting on the robot model}
 \label{sec:retarget}
 
-\paragraph{blinkReactor.} The human motion is calibrated to the G1's skeleton (SPARK~\cite{wang2026spark}) and gives target poses for 14 robot bodies. A tracking policy drives the simulated robot towards these targets; an upper level adjusts per-frame target offsets $p$ where the robot cannot follow, and a small residual root wrench assists the robot during training. Unlike ReActor, the policy is trained by backpropagation through a differentiable world model (the SuperMimic recipe as implemented in supermimic\_vibed~\cite{zhang2026supermimicvibed} and BlinkMimic~\cite{blinkmimic2026}), with a policy EMA and a proximal anchor on $p$ (blinkReactor's \texttt{retarget\_ema\_prox} recipe). The output of retargeting is the robot's simulated trajectory for every clip, exported as reference motions for tracking.
+Physics-aware retargeting produces the robot's own simulated motion rather than a kinematic copy of the human pose: a tracking policy drives the simulated robot towards targets derived from the human skeleton~\cite{wang2026spark}, while an upper level adjusts the targets where the robot cannot follow~\cite{muller2026reactor}. The resulting motion is only as physical as the simulated robot. We therefore retarget on a robot model that includes the effects the real robot has to deal with: per-motor joint friction from the manufacturer's actuator model (friction loss $F_s$ and viscous damping $F_d$, $\tau_f = F_s\tanh(\dot q/v_a)+F_d\dot q$), and self-collisions between the limbs and the trunk, approximated by box proxies at 85\,\% of each collision mesh's bounding box. We use blinkReactor's implementation of this configuration (\texttt{retarget\_real}); it keeps a small residual root force during retargeting (0.4\,\% of the robot's weight on average).
 
-\paragraph{The real-robot model.} The default retargeting robot is frictionless and has no self-collisions, so its motions are consistent only for that idealized robot. The \texttt{g1\_retarget\_real} robot adds:
-\begin{itemize}
-\item \emph{joint friction} from Unitree's actuator model of the G1's motors (\texttt{unitree\_rl\_lab}~\cite{unitreerllab}, $\tau_f = F_s \tanh(\dot q/v_a) + F_d \dot q$), as MuJoCo~\cite{todorov2012mujoco} friction loss $F_s$ and damping $F_d$: hip pitch, hip yaw and waist yaw $1.6$\,N\,m / $0.16$\,N\,m\,s/rad; hip roll and knee $2.4 / 0.24$; arms, ankles and the other waist joints $0.6 / 0.06$;
-\item \emph{self-collisions} between box proxies at 85\,\% of each collision mesh's bounding box: arms against trunk and thighs, and each leg's shin and foot against the other leg's. Mesh-mesh contacts between 36 geometries exhaust GPU memory with 4096 parallel worlds in MuJoCo Warp; boxes are cheap.
-\end{itemize}
-The residual wrench remains: annealing it to zero made the world-model training collapse in both runs we tried, the second one with the wrench gated out of the actions the world model learns from. The recipe therefore keeps it, at 0.4\,\% of the robot's weight on average.
-
-\paragraph{Results.} Table~\ref{tab:retarget} compares the real-robot retargeting with the frictionless recipe on the 49 LAFAN1 clips that a free-standing robot can perform (3.1\,h of motion), and on the DanceDB subset of AMASS~\cite{mahmood2019amass} (149 clips, 3.3\,h). Errors are against the calibrated human motion (nominal targets $g(0)$). The body shape stays as close to the human motion; the root drifts more. What changes is what the motions ask of the robot: frames with self-penetration drop from 26.8\,\% to 0.6\,\% (measured with the same box proxies), and the highest jump of the set (fight1\_subject3 at 139\,s) drops from 40\,cm to 25\,cm of pelvis rise.
-
-\begin{table}[t]
-\centering
-\caption{Retargeting. LAFAN1 frictionless: 3 seeds, final checkpoint (40k iterations); real-robot model: one seed, checkpoint 24k (LAFAN1) and 40k (DanceDB), about 2 and 3.2 hours on one RTX 5090. Errors against the calibrated human motion; self-penetration measured on the exported motions used for training (one seed each).}
-\label{tab:retarget}
-\small
-\begin{tabular}{lcccccc}
-\toprule
-& failed & body pos. & body orient. & root drift & residual force & self-pen.\\
-& clips & (cm) & (deg) & (cm) & (\% weight) & frames\\
-\midrule
-LAFAN1, frictionless (\texttt{retarget\_ema\_prox}) & 0/49 & 10.9 & 8.7 & 32.5 & 0.42 & 26.8\,\%\\
-LAFAN1, real-robot model (\texttt{retarget\_real}) & 0/49 & 10.7 & 9.6 & 46.8 & 0.41 & 0.6\,\%\\
-AMASS DanceDB, real-robot model & 0/149 & 9.1 & 12.0 & 29.1 & 0.22 & --\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Tracking in 15 minutes for the real robot}
+\subsection{Tracking: a training robot that matches the hardware}
 \label{sec:track}
 
-\paragraph{InstantTrack.} InstantTrack~\cite{instanttrack2026} is SuperMimic's world-model training loop on mjlab~\cite{zakka2026mjlab} and MuJoCo Warp, with CUDA graphs, overlapped updates, a policy EMA (the evaluated and deployed policy), Muon optimizers, failure-weighted resets and evaluation-guided reset allocation. The policy observes ten steps of history of the joint positions and velocities, the pelvis angular velocity and gravity direction, its previous action and the reference orientation; the reference motion itself is indexed by time inside the policy. It outputs joint position targets for PD control at 50\,Hz. Training uses 4096 parallel worlds.
+InstantTrack trains one policy for all clips with a differentiable world model and policy optimization through imagined rollouts, on 4096 parallel MuJoCo Warp environments~\cite{todorov2012mujoco,zakka2026mjlab}. The policy observes ten steps of joint positions and velocities, base angular velocity, gravity direction, its previous action and the reference orientation, and outputs joint position targets at 50\,Hz. For the real robot, the training robot adds the same joint friction and self-collision proxies as retargeting, and randomizes per episode: friction loss and damping ($\times0.5$--$2$), rotor armature ($\times0.4$--$1.2$), torso mass ($\times0.9$--$1.5$, with a centre-of-mass shift), other link masses ($\times0.95$--$1.15$), motor stiffness and damping ($\times0.9$--$1.1$), command delay (0--20\,ms) and velocity pushes, on top of floor friction, encoder offsets and observation noise. Training stops after 15 minutes.
 
-\paragraph{The training robot \texttt{g1\_real}.} The G1 robot of InstantTrack, with the same joints, gains, action scale and default pose, plus Unitree's joint friction and the self-collision proxies of Section~\ref{sec:retarget}, and per-episode randomization of: friction loss and joint damping ($\times0.5$--$2$ per joint), rotor armature ($\times0.4$--$1.2$), torso mass ($\times0.9$--$1.5$, with a centre-of-mass shift; Unitree's G1 model has a 9.6\,kg torso against 6.8\,kg in the URDF), the other link masses ($\times0.95$--$1.15$), motor stiffness and damping ($\times0.9$--$1.1$), command delay (0--20\,ms), and velocity pushes every 1--3\,s, on top of the floor friction, encoder offset and observation noise of the base robot. Training stops after 15 minutes.
+\subsection{Deployment}
+\label{sec:deploy}
 
-\paragraph{Sim-to-sim evaluation.} We test exported policies in CPU MuJoCo with explicit PD torques at 1\,kHz, clipped at each motor's effort limit, observations from the encoders and the pelvis IMU only, on two models: the training scene and Unitree's own G1 model from \texttt{unitree\_mujoco}~\cite{unitreemujoco}, built independently (other masses and armature, joint damping and friction loss). On Unitree's model we add 10 or 20\,ms latency, observation noise, $\pm15\,\%$ motor gain errors, 5\,\% heavier links, 0.5\,m/s kicks every 3\,s, or floor friction $\times0.7$. Seven clips, four seeds, 60\,s per run; a run fails at the training evaluator's termination (pelvis height error above 0.25\,m or tilt error above 0.8). ``5 clips'' leaves out a jump clip and a 5.5\,m/s sprint, which a small floor area rules out anyway.
+The policy, its reference motion and gains are exported to one ONNX file and run by a controller state inside the robot vendor's public deployment framework~\cite{unitreerllab}, on the robot's onboard computer: observation from encoders and IMU, policy at 50\,Hz, PD targets at 1\,kHz, heading alignment at take-over, joint-limit clipping, and damping on a fall or a non-finite action. Before reaching the robot, every controller change runs unchanged against a simulated robot over the robot's own DDS interface. Since full motion-capture clips travel across a room, we play \emph{in-place segments}: 10--25\,s parts of a clip whose pelvis stays within about 1\,m of its start and that begin calm and upright. A motion starts and ends in a standing controller (Section~\ref{sec:handover}).
 
-\paragraph{What crosses the gap.} A policy for the plain training robot tracks in its own scene but falls on Unitree's model (on the kinematic retarget, 1 of 3 nominal runs survive). Table~\ref{tab:ladder} adds one physical effect at a time. Joint friction alone leaves 4 of 28 nominal runs on Unitree's model: the policy's arms hit the torso and the hands the thighs, which the frictionless, collision-free training robot never learned to avoid. Self-collisions bring the nominal runs to 26 of 28 but leave the policy fragile to latency; a randomized command delay of up to 20\,ms and randomized torso mass and armature give 28 of 28 nominal runs and 228 of 252 overall after 15 minutes of training. The ladder was measured on an earlier blinkReactor export (34 clips) as the training robot was developed, one seed per step.
+\section{Experiments on a Unitree G1}
+
+We train on the 48 LAFAN1 clips that a free-standing robot can perform. \emph{Real-robot-model retargeting} denotes the data of Section~\ref{sec:retarget}; \emph{idealized-robot retargeting} the same physics-aware retargeting on a frictionless robot without self-collisions; \emph{kinematic} the public kinematic G1 retarget. Sim-to-sim tests use CPU MuJoCo with explicit PD at 1\,kHz and torque limits, on the training scene and on the manufacturer's independent G1 model~\cite{unitreemujoco} (different masses and armature, joint damping and friction), with 10 or 20\,ms latency, observation noise, $\pm15\,\%$ gain errors, 5\,\% heavier links, 0.5\,m/s pushes or floor friction $\times0.7$; seven clips, four seeds, 60\,s runs; a run fails at the training termination.
+
+\paragraph{Retargeting on the robot model removes self-penetration.} In the kinematic and idealized-robot data, 29.0\,\% and 26.9\,\% of the frames have limbs interpenetrating by more than 2\,mm, up to 70--90\,\% in some clips (Figure~\ref{fig:selfpen}, left). Retargeting on the robot model brings this to 0.5\,\%, with every clip near zero. The motions also lose what the robot cannot do: the highest jump in the data set drops from 40 to 25\,cm of pelvis rise. All 49 candidate clips retarget without failure.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.52\linewidth]{figs/selfpen.pdf}\hfill
+\includegraphics[width=0.46\linewidth]{figs/ladder.pdf}
+\caption{\emph{Left:} frames with self-penetration deeper than 2\,mm per clip (dots) and over the data set (bars), measured with the training robot's collision proxies. \emph{Right:} sim-to-sim survival as physical effects are added to the training robot (development ladder on earlier data of 34 clips, one seed per step).}
+\label{fig:selfpen}
+\end{figure}
+
+\paragraph{The training robot crosses the sim-to-sim gap.} Figure~\ref{fig:selfpen} (right) adds one physical effect at a time. With joint friction alone, only 4 of 28 nominal runs survive on the independent robot model: the arms collide with the torso and the hands with the thighs, which a collision-free training robot never learns to avoid. Self-collisions bring it to 26 of 28, command delay makes the policy robust to latency, and mass and armature randomization complete the training robot: 28 of 28 nominal runs and 90\,\% over all conditions, after 15 minutes of training.
+
+\paragraph{15 minutes are enough.} On the real-robot-model data, the policy fails no clip in the training evaluator from 9 minutes on, with a final normalized return of 0.868, in the same training time as on idealized-robot data (Figure~\ref{fig:training}). On a second data set, 149 dance clips of AMASS~\cite{mahmood2019amass} retargeted the same way, it reaches zero failed clips after 12 minutes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figs/training.pdf}
+\caption{Training on all 48 clips: evaluation on every clip without randomization, over wall-clock time.}
+\label{fig:training}
+\end{figure}
+
+\paragraph{Physical data makes a sturdier policy.} Table~\ref{tab:data} and Figure~\ref{fig:sweep} compare the same 15-minute recipe on the two physics-aware data sets. Training on real-robot-model data gives 240 of 252 surviving runs (229 with idealized-robot data) and 178 of 180 on the five clips that fit a small area (165). The gain is largest under latency: 100\,\% survival at 10 and 20\,ms, against 79\,\% and 82\,\%. Per clip, dance, fight, walk and sprint clips improve; the jump clip gets harder (26 vs 32 of 36 runs).
 
 \begin{table}[t]
 \centering
-\caption{Training-robot ladder. Sim-to-sim survival over 9 conditions $\times$ 7 clips $\times$ 4 seeds (252 runs), and on Unitree's G1 model without perturbation (28 runs).}
-\label{tab:ladder}
-\small
-\begin{tabular}{llccc}
-\toprule
-& training robot & training & all runs & Unitree model\\
-\midrule
-1 & Unitree joint friction (randomized) & 1.5\,h & 49/252 & 4/28\\
-2 & + self-collisions (box proxies) & 1.5\,h & 165/252 & 26/28\\
-3 & + command delay 0--20\,ms & 15\,min & 195/252 & 19/28\\
-4 & + torso mass, armature (\texttt{g1\_real}) & 15\,min & \textbf{228/252} & \textbf{28/28}\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{The data matters.} With the final training robot and the same 15-minute recipe, Table~\ref{tab:data} compares training on the frictionless retargeting with training on the real-robot retargeting (48 clips each). Both reach zero failed clips in the training evaluator after 9 minutes (Figure~\ref{fig:training}). In sim-to-sim, the real-robot data gives 240 against 229 of 252 runs, and 178 against 165 of 180 on the five deployable clips. Per clip it improves dance2\_subject1 (36 vs 30 of 36), walk1\_subject1 (36 vs 31), sprint1\_subject2 (36 vs 32) and fight1\_subject2 (34 vs 32), and makes the jump clip worse (26 vs 32): its jumps are lower in the real-robot retargeting, and the policy tracks them less robustly. On DanceDB, the policy trained on the real-robot retargeting of 149 clips reaches zero failed clips after 12 minutes.
-
-\begin{table}[t]
-\centering
-\caption{Same policy recipe (\texttt{g1\_real}, 15 minutes), different retargeting. Sim-to-sim survival.}
+\caption{Same training recipe (15 minutes), different reference motions: sim-to-sim survival.}
 \label{tab:data}
 \small
 \begin{tabular}{lccc}
 \toprule
-training data (48 LAFAN1 clips) & all runs & 5 clips & Unitree model\\
+training data (48 LAFAN1 clips) & all runs & 5 clips & robot model, nominal\\
 \midrule
-blinkReactor, frictionless robot & 229/252 & 165/180 & 28/28\\
-blinkReactor, real-robot model & \textbf{240/252} & \textbf{178/180} & 28/28\\
+physics-aware, idealized robot & 229/252 & 165/180 & 28/28\\
+physics-aware, real-robot model & \textbf{240/252} & \textbf{178/180} & \textbf{28/28}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{figs/training.pdf}
-\caption{Training the real-robot policy on all 48 clips, evaluated on every clip without randomization: normalized return and failed clips over wall-clock time (one RTX 5090).}
-\label{fig:training}
+\includegraphics[width=\linewidth]{figs/sweep_conditions.pdf}
+\caption{Sim-to-sim survival per condition (7 clips $\times$ 4 seeds each), same 15-minute training recipe on the two data sets.}
+\label{fig:sweep}
 \end{figure}
 
-\section{Deployment}
-\label{sec:deploy}
+\paragraph{Deployment.} The C++ controller's observation equals the Python reference to $4.8\times10^{-7}$ over 500 random states, and the Python reference equals the training environment to $1.7\times10^{-6}$. On the G1's onboard computer one policy step takes 3.9\,ms on average and 8.3\,ms at most (50\,Hz budget: 20\,ms). We selected 15 in-place segments (pelvis within 0.3--1.2\,m of the start); 14 survive all 16 sim-to-sim runs under perturbations and one 15 of 16.
 
-\paragraph{Controller.} The policy, its reference motion and its gains are exported to one ONNX file. A controller state \texttt{State\_InstantTrack} inside Unitree's public \texttt{unitree\_rl\_lab} deployment framework (its finite-state machine, DDS interface and remote-control handling) builds the observation from the encoders and the IMU, runs the policy at 50\,Hz in its own thread and writes PD targets at 1\,kHz. It aligns the reference heading with the robot's heading when it takes over, clips targets at the joint limits, and switches to damping on a fall (tilt error above the training termination or tilt above 1.3\,rad), a non-finite action or lost state. The observation of the C++ state equals the Python reference to $4.8\times10^{-7}$ on 500 random states, and the Python reference equals the training environment to $1.7\times10^{-6}$. On the G1's onboard computer (Jetson, aarch64, one thread), one policy step takes 3.9\,ms on average and 8.3\,ms at most over 200 steps.
+\paragraph{Hand-over.}
+\label{sec:handover}
+Before and after a motion, another controller keeps the robot standing. The vendor's walking policy uses about three times stiffer gains than the tracking policy and a straighter default pose, and the framework switches at once: in DDS sim-to-sim with the real controller binary, the torque command peaks at 3.3--6.6 times the motor limits at the switch back (Figure~\ref{fig:handover}). A standing controller with the tracking policy's actuator gains reduces the peaks to 0.6--3.1 (median 3.5$\times$ lower); no segment fell in either case in simulation. A smooth cross-fade into the walking policy is not a fix: over 1\,s, 3 of 8 segments fell, as the walking policy over-reacts to a partly applied command.
 
-\paragraph{Sim-to-sim through DDS.} A simulated G1 publishes the robot's low-level state over DDS at 500\,Hz and applies the latest low-level command as the motor drivers do, so the robot's controller binary runs unchanged against it on the loopback interface. Every change to the controller was run this way before it reached the robot.
-
-\paragraph{Segments for a small floor area.} LAFAN1 clips travel across a room. We select segments of 10--25\,s whose pelvis stays within 0.8--1\,m of its start and that start calm and upright, and play each segment from the clip's ONNX file. 15 segments (dances, a fight sequence, walks, and the calm part of a sprint clip) survive 16 of 16 sim-to-sim runs each (Unitree's model nominal, 20\,ms latency, observation noise, pushes; four seeds), except one with 15 of 16; their largest pelvis distance from the start is 0.3--1.2\,m. Seven of them ran on the real robot (Section~\ref{sec:real}).
-
-\paragraph{Hand-over.} A motion starts and ends in another controller that keeps the robot standing. Unitree's walking policy (\texttt{Velocity} in \texttt{unitree\_rl\_lab}) uses stiffer motor gains than the tracking policy (knee 150 vs 99\,N\,m/rad, arms 40 vs 14) and a straighter default pose (knee 0.3 vs 0.67\,rad), and the framework switches controllers at once. We measured the hand-over in DDS sim-to-sim with the gantry released before the motion (Table~\ref{tab:handover}): the torque command peaks at 3.3--6.6 times the motor limits when switching back to the walking policy. A standing controller with the policy's actuator gains lowers these peaks to 0.6--3.1. Cross-fading the walking policy in over 1\,s made 3 of 8 segments fall: the walking policy does not know that its command is only partly applied and over-reacts; over 0.3\,s no segment fell.
-
-\begin{table}[t]
+\begin{figure}[t]
 \centering
-\caption{Hand-over in DDS sim-to-sim (real controller binary, Unitree's G1 model). Peak torque command over the motor effort limit in the 1.5\,s after the tracking policy takes over and after it hands back.}
-\label{tab:handover}
-\small
-\begin{tabular}{lcccc}
-\toprule
-standing controller & segments & falls & into motion & out of motion\\
-\midrule
-Unitree's walking policy, immediate switch & 8 & 0 & 0.9--2.2 & 3.3--6.6\\
-standing controller with the policy's gains & 15 & 0 & 0.8--3.1 & 0.6--3.1\\
-\bottomrule
-\end{tabular}
-\end{table}
+\includegraphics[width=\linewidth]{figs/handover.pdf}
+\caption{Hand-over after the motion (DDS sim-to-sim, real controller binary, independent robot model). \emph{Left:} peak torque command over the motor limit in the 1.5\,s after the switch, eight segments. \emph{Right:} the torque command around the switch for one segment.}
+\label{fig:handover}
+\end{figure}
 
-\section{Real robot}
-\label{sec:real}
-
-We ran the policy trained in 15 minutes on the real-robot retargeting of LAFAN1 on a Unitree G1 (29 degrees of freedom), with the controller on the robot's onboard computer, on seven of the segments: four dance segments of dance2\_subject1 (9.5--22.5\,s and 56.5--69.9\,s), dance2\_subject3 (40.5--57.6\,s) and dance2\_subject4 (88.5--111.4\,s), two of dance1\_subject2 (13--23.4\,s) and dance1\_subject3 (6--30.1\,s), and the fight sequence of fight1\_subject3 (127.5--146.8\,s, the segment with the 25\,cm jump). Before and after each motion the robot stood in a standing controller of ours that uses the policy's actuator gains; it is not part of the release. Figure~\ref{fig:real} shows one segment; the videos are on the project page~\cite{page2026}. In an earlier session that handed over to Unitree's walking policy, the robot tracked a dance segment and fell backwards right after the switch, which is what led to the measurements of Table~\ref{tab:handover}. The evaluation on the robot is qualitative: we did not record success rates or tracking errors on the hardware.
+\paragraph{Real robot.} The 15-minute policy ran on a Unitree G1 (29 degrees of freedom), with the controller on the onboard computer and the standing controller with the policy's gains, on seven segments: dance2\_subject1 (9.5--22.5\,s and 56.5--69.9\,s), dance2\_subject3 (40.5--57.6\,s), dance2\_subject4 (88.5--111.4\,s), dance1\_subject2 (13--23.4\,s), dance1\_subject3 (6--30.1\,s) and the fight sequence of fight1\_subject3 (127.5--146.8\,s, with a 25\,cm jump). Figure~\ref{fig:real} shows one of them; all videos are on the project page~\cite{page2026}. In an earlier session that handed back to the walking policy, the robot fell backwards right after the switch, consistent with Figure~\ref{fig:handover}.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figs/real_strip.jpg}
-\caption{A real Unitree G1 tracking a LAFAN1 segment with the 15-minute policy (frames 4\,s apart). Videos: \url{https://huy-quang-dao.github.io/instantTrack/real/}.}
+\caption{A real Unitree G1 performing a LAFAN1 segment with the 15-minute policy (frames 4\,s apart).}
 \label{fig:real}
 \end{figure}
 
 \section{Limitations}
 
-The standing controller used on the real robot is not released; the released deployment hands over to Unitree's walking policy, with the jolt described above. Each configuration was trained with one seed, and seed-to-seed variation of the sim-to-sim survival is about $\pm5\,\%$ in our sweeps; the ladder of Table~\ref{tab:ladder} was measured during development, on earlier data. The retargeted motions keep a small residual assistance force. The real-robot evaluation is qualitative and covers seven segments of a small floor area, not the full clips with sprints, jumps or falls.
+The standing controller used on the robot is not released; the released deployment hands back to the vendor's walking policy. Each configuration was trained with one seed (seed-to-seed variation of sim-to-sim survival is about $\pm5\,\%$ in our sweeps), the ladder of Figure~\ref{fig:selfpen} was measured during development on earlier data, and the real-robot evaluation is qualitative, on segments of a small floor area.
 
 \section{Conclusion}
 
-Retargeting human motion on a model of the robot that will perform it, with its joint friction and self-collisions, gives reference motions that a tracking policy learns more robustly, at no cost in training time: InstantTrack trains on all of them in 15 minutes, and the policy runs on a real G1 through Unitree's public deployment code. The largest single step across the gap to an independent robot model was self-collisions, both in the training robot and in the retargeted data. The remaining weak point in our runs was not tracking but the hand-over between controllers.
+Matching the hardware twice, in the reference motions and in the training robot, lets a tracking policy trained in 15 minutes on one GPU run on a real humanoid. Retargeting on the robot model removes self-penetration from the data and makes the policy markedly more robust, especially to latency, at no cost in training time; self-collisions were the largest single step across the gap to an independent robot model.
 
-\paragraph{Acknowledgements.} This work builds on SuperMimic~\cite{liao2026supermimic}, supermimic\_vibed~\cite{zhang2026supermimicvibed}, InstantMimic~\cite{choi2026instantmimic}, BlinkMimic~\cite{blinkmimic2026}, ReActor~\cite{muller2026reactor}, SPARK~\cite{wang2026spark}, mjlab~\cite{zakka2026mjlab}, MuJoCo~\cite{todorov2012mujoco} and MuJoCo Warp, Unitree's \texttt{unitree\_rl\_lab}, \texttt{unitree\_sdk2} and \texttt{unitree\_mujoco}, LAFAN1~\cite{harvey2020robust} and AMASS~\cite{mahmood2019amass}. It is independent work, not affiliated with or endorsed by Unitree or the authors of these works.
+\paragraph{Acknowledgements.} We build on SuperMimic~\cite{liao2026supermimic}, supermimic\_vibed~\cite{zhang2026supermimicvibed}, InstantMimic~\cite{choi2026instantmimic}, BlinkMimic~\cite{blinkmimic2026}, ReActor~\cite{muller2026reactor} and its open-source reproduction blinkReactor~\cite{blinkreactor2026}, SPARK~\cite{wang2026spark}, mjlab~\cite{zakka2026mjlab}, MuJoCo~\cite{todorov2012mujoco}, Unitree's public \texttt{unitree\_rl\_lab}, \texttt{unitree\_sdk2} and \texttt{unitree\_mujoco}, LAFAN1~\cite{harvey2020robust} and AMASS~\cite{mahmood2019amass}. This is independent work, not affiliated with or endorsed by the authors of these works or by Unitree.
 
-\paragraph{Code and data.} InstantTrack, branch \texttt{instanttrack-blinkreactor}: \url{https://github.com/Huy-Quang-Dao/instantTrack} (deployment in \texttt{deploy/}, logs in \texttt{results/real/}). blinkReactor: \url{https://github.com/RoboticsResearchHubVN/blinkReactor} (v1.2.0). AMASS motions are not redistributed.
+\paragraph{Code.} \url{https://github.com/Huy-Quang-Dao/instantTrack}, branch \texttt{instanttrack-blinkreactor} (training robot, deployment, logs in \texttt{results/real/}, figures from \texttt{report/make\_figures.py}).
 
 \bibliographystyle{unsrtnat}
 \bibliography{refs}
