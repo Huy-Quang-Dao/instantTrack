@@ -23,3 +23,10 @@ results/analysis/
 /deploy/third_party/
 /deploy/models/
 MUJOCO_LOG.TXT
+/report/main.pdf
+/report/*.aux
+/report/*.log
+/report/*.out
+/report/*.fls
+/report/*.fdb_latexmk
+/report/*.blg
