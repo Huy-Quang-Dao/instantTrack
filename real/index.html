@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>InstantTrack + blinkReactor on a real G1</title>
+<title>Minute-Scale Tracking on a Real Robot</title>
 <link rel="icon" href="data:,">
-<meta name="description" content="Human motion retargeted with physics for the robot that performs it (blinkReactor), tracked by one policy trained in 15 minutes on one GPU (InstantTrack), run unchanged on a Unitree G1.">
+<meta name="description" content="Physics-aware retargeting on a model of the robot and a whole-body tracking policy trained in 15 minutes on one GPU (InstantTrack), run unchanged on a real Unitree G1.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="InstantTrack">
-<meta property="og:title" content="InstantTrack + blinkReactor on a real G1">
+<meta property="og:title" content="Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real Robot">
 <meta property="og:description" content="Physics-aware retargeting and a 15-minute tracking policy, on a real Unitree G1.">
 <meta property="og:url" content="https://huy-quang-dao.github.io/instantTrack/real/">
 <meta property="og:image" content="https://huy-quang-dao.github.io/instantTrack/real/media/real4.jpg">
@@ -61,9 +61,8 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <nav class="nav" aria-label="InstantTrack real robot">
-  <a class="nav-title" href="#top"><span class="t-long">InstantTrack + blinkReactor</span><span class="t-short">Real G1</span></a>
+  <a class="nav-title" href="#top"><span class="t-long">InstantTrack on a real robot</span><span class="t-short">Real robot</span></a>
   <a class="pill out" href="../">InstantTrack</a>
-  <a class="pill out hide-sm" href="https://github.com/RoboticsResearchHubVN/blinkReactor">blinkReactor</a>
   <a class="pill solid" href="https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor">Code</a>
 </nav>
 
@@ -71,9 +70,9 @@
 
 <section class="hero" id="top">
   <div class="wrap">
-    <p class="eyebrow">InstantTrack + blinkReactor</p>
+    <p class="eyebrow">Physics-aware retargeting + minute-scale tracking</p>
     <h1 class="hx">Human motion. <br>A real G1. Fifteen minutes.</h1>
-    <p class="hero-sub">blinkReactor retargets human motion in simulation, on the robot that will perform it, with its joint friction and self-collisions. InstantTrack learns to track all of it in 15 minutes on one GPU. The policy then runs on a Unitree G1, unchanged.</p>
+    <p class="hero-sub">Human motion is retargeted in simulation on a model of the robot that will perform it, with its joint friction and self-collisions. InstantTrack learns to track all of it in 15 minutes on one GPU. The policy then runs on a Unitree G1, unchanged.</p>
   </div>
   <div class="wrap-mid">
     <div class="lead-video">
@@ -105,15 +104,15 @@
     <h2 class="hl-head">Retarget with physics. <br>Track in minutes. Deploy as is.</h2>
     <div class="cards">
       <article class="card">
-        <h3>blinkReactor</h3>
-        <p class="role">Physics-aware retargeting</p>
-        <p>A tracking policy drives the simulated G1 towards targets built from the human skeleton, while an upper level moves the targets where the robot cannot follow (ReActor's bilevel scheme, trained with InstantTrack's world-model loop). The output is the robot's own simulated motion.</p>
+        <h3>Physics-aware retargeting</h3>
+        <p class="role">Reference motions on the robot model</p>
+        <p>The reference motions are the robot's own simulated motion, retargeted from human motion capture on a model with the robot's joint friction and self-collisions. We use blinkReactor, an open-source reproduction of ReActor, in its real-robot configuration.</p>
         <ul>
-          <li>Retargets on the robot it will run on: Unitree's joint friction per motor, self-collisions between arms, trunk and legs</li>
-          <li>Self-penetrating frames: <b>26.8 % → 0.6 %</b> on LAFAN1</li>
-          <li><b>0 of 49</b> LAFAN1 clips fail; residual assistance 0.4 % of the weight</li>
+          <li>Frames with self-penetration deeper than 2 mm: <b>26.9 % → 0.5 %</b> (LAFAN1)</li>
+          <li><b>0 of 49</b> LAFAN1 clips fail to retarget</li>
+          <li>The highest jump in the data drops from 40 to 25 cm</li>
         </ul>
-        <p style="margin-top:14px"><a href="https://github.com/RoboticsResearchHubVN/blinkReactor">github.com/RoboticsResearchHubVN/blinkReactor</a></p>
+        <p style="margin-top:14px">Tool: <a href="https://github.com/RoboticsResearchHubVN/blinkReactor">blinkReactor</a> (open source)</p>
       </article>
       <article class="card">
         <h3>InstantTrack</h3>
@@ -138,7 +137,7 @@
         </ul>
       </article>
     </div>
-<div class="flow">human motion (LAFAN1 BVH) ──blinkReactor──▶ robot motion (48 clips) ──InstantTrack, 15 min──▶ one policy
+<div class="flow">human motion (LAFAN1 BVH) ──physics-aware retargeting──▶ robot motion (48 clips) ──InstantTrack, 15 min──▶ one policy
      ──export──▶ ONNX ──unitree_rl_lab FSM on the G1──▶ motors at 50 Hz (targets) / 1 kHz (PD)</div>
   </div>
 </section>
@@ -150,7 +149,7 @@
     <div class="stats">
       <div class="stat"><p class="n">15 min</p><p class="l">training on one GPU, all 48 clips</p></div>
       <div class="stat"><p class="n">178/180</p><p class="l">sim-to-sim runs survived (vs 165/180 with frictionless retargeting)</p></div>
-      <div class="stat"><p class="n">0.6 %</p><p class="l">self-penetrating frames in the training data (was 26.8 %)</p></div>
+      <div class="stat"><p class="n">0.5 %</p><p class="l">self-penetrating frames in the training data (was 26.9 %)</p></div>
       <div class="stat"><p class="n">3.9 ms</p><p class="l">policy step on the robot's computer</p></div>
     </div>
 
@@ -159,13 +158,13 @@
     <div class="tblwrap"><table class="tbl">
       <thead><tr><th>Training data (InstantTrack, 15 min)</th><th class="num">All runs</th><th class="num">5 clips</th><th class="num">Unitree model</th></tr></thead>
       <tbody>
-        <tr><td>blinkReactor, frictionless robot without self-collisions</td><td class="num">229 / 252</td><td class="num">165 / 180</td><td class="num">28 / 28</td></tr>
-        <tr class="best"><td>blinkReactor on the real-robot model (friction, self-collisions)</td><td class="num">240 / 252</td><td class="num">178 / 180</td><td class="num">28 / 28</td></tr>
+        <tr><td>Physics-aware retargeting, idealized robot (frictionless, no self-collisions)</td><td class="num">229 / 252</td><td class="num">165 / 180</td><td class="num">28 / 28</td></tr>
+        <tr class="best"><td>Physics-aware retargeting on the real-robot model (friction, self-collisions)</td><td class="num">240 / 252</td><td class="num">178 / 180</td><td class="num">28 / 28</td></tr>
       </tbody>
     </table></div>
 
     <h2 class="sub">What it takes to cross the sim-to-sim gap.</h2>
-    <p class="copy" style="margin-top:12px">A policy for the plain training robot tracks well in its own scene but falls on Unitree's model. Each step adds one physical effect to the training robot (same sweep; data from an earlier blinkReactor export of 34 clips, one seed per step).</p>
+    <p class="copy" style="margin-top:12px">A policy for the plain training robot tracks well in its own scene but falls on Unitree's model. Each step adds one physical effect to the training robot (same sweep; earlier data of 34 clips, one seed per step).</p>
     <div class="tblwrap"><table class="tbl">
       <thead><tr><th>Training robot</th><th class="num">Training</th><th class="num">All runs</th><th class="num">Unitree model</th></tr></thead>
       <tbody>
@@ -200,21 +199,21 @@
 <section class="sec paper" id="cite">
   <div class="wrap">
     <p class="eyebrow">Open source · MIT</p>
-    <h2>InstantTrack + blinkReactor: Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real Unitree G1</h2>
+    <h2>Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real Robot</h2>
     <p class="authors"><span>Huy Quang Dao*</span><span>Le Chuong Nguyen*</span></p>
     <p class="affil">*Equal contribution</p>
-    <div class="btns"><a class="btn solid" href="https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor">Code (InstantTrack)</a><a class="btn" href="https://github.com/RoboticsResearchHubVN/blinkReactor">Code (blinkReactor)</a><a class="btn" href="https://github.com/Huy-Quang-Dao/instantTrack/blob/instanttrack-blinkreactor/report/instanttrack_blinkreactor_report.pdf">Technical report</a></div>
+    <div class="btns"><a class="btn solid" href="https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor">Code</a><a class="btn" href="https://github.com/Huy-Quang-Dao/instantTrack/blob/instanttrack-blinkreactor/report/real_robot_tracking_report.pdf">Technical report</a></div>
     <div class="bib">
       <div class="bib-head"><span>BibTeX</span><button class="copybtn" id="bibCopy" type="button">Copy</button></div>
-<pre id="bibText">@misc{instanttrack_blinkreactor2026,
-  title  = {{InstantTrack} + {blinkReactor}: Physics-Aware Retargeting and
-            Minute-Scale Motion Tracking on a Real {Unitree G1}},
+<pre id="bibText">@misc{dao2026realtrack,
+  title  = {Physics-Aware Retargeting and Minute-Scale Motion
+            Tracking on a Real Robot},
   author = {Dao, Huy Quang and Nguyen, Le Chuong},
   year   = {2026},
   url    = {https://huy-quang-dao.github.io/instantTrack/real/}
 }</pre>
     </div>
-    <p class="credit" style="max-width:760px;margin:28px auto 0;font-size:14px;line-height:1.5;color:var(--ink2)">Built on SuperMimic, ReActor, InstantMimic, BlinkMimic, mjlab, MuJoCo Warp, Unitree's unitree_rl_lab, unitree_sdk2 and unitree_mujoco, and LAFAN1 (Ubisoft La Forge). Videos show motions derived from LAFAN1 (CC BY-NC-ND 4.0), for non-commercial research and illustration only. Independent work, not affiliated with or endorsed by Unitree or the authors of the works above.</p>
+    <p class="credit" style="max-width:760px;margin:28px auto 0;font-size:14px;line-height:1.5;color:var(--ink2)">Built on SuperMimic, ReActor and its reproduction blinkReactor, InstantMimic, BlinkMimic, mjlab, MuJoCo Warp, Unitree's unitree_rl_lab, unitree_sdk2 and unitree_mujoco, and LAFAN1 (Ubisoft La Forge). Videos show motions derived from LAFAN1 (CC BY-NC-ND 4.0), for non-commercial research and illustration only. Independent work, not affiliated with or endorsed by Unitree or the authors of the works above.</p>
   </div>
 </section>
 
