@@ -38,8 +38,7 @@ def bars(ax, groups, series, colors, labels, width=0.38):
 # 1. self-penetration of the training data, per clip
 sp = json.load(open(f"{R}/selfpen.json"))
 fig, ax = plt.subplots(figsize=(3.8, 2.5))
-sets = [("lafan1_k34", "kinematic", AQUA), ("lafan1_b48", "physics-aware,\nidealized robot", ORANGE),
-        ("lafan1_r48", "physics-aware,\nreal-robot model", BLUE)]
+sets = [("lafan1_k34", "kinematic", AQUA), ("lafan1_b48", "idealized\nrobot", ORANGE), ("lafan1_r48", "robot\nmodel", BLUE)]
 rng = np.random.default_rng(0)
 for i, (k, lab, c) in enumerate(sets):
     v = np.array([100 * h / n for h, n in sp[k].values()])
@@ -47,7 +46,7 @@ for i, (k, lab, c) in enumerate(sets):
     ax.scatter(i + rng.uniform(-0.17, 0.17, len(v)), v, s=11, color=c, alpha=0.75, edgecolor="white", linewidth=0.4, zorder=3)
     ax.plot([i - 0.28, i + 0.28], [tot, tot], color=INK, lw=1.4, zorder=4)
     ax.text(i, max(v.max(), tot) + 4, f"{tot:.1f} %", ha="center", fontsize=7.5, color=INK, fontweight="bold")
-ax.set_xticks(range(3), [s[1] for s in sets], fontsize=7.5)
+ax.set_xticks(range(3), [s[1] for s in sets], fontsize=8)
 ax.set_ylabel("self-penetrating frames (%)")
 ax.set_xlim(-0.5, 2.5); ax.set_ylim(-3, 105)
 style(ax)
@@ -111,7 +110,7 @@ axs[1].legend(loc="upper right")
 fig.tight_layout(); fig.savefig("report/figs/training.pdf"); plt.close(fig)
 
 # 4. training-robot ladder
-steps = ["friction", "+ self-\ncollisions", "+ command\ndelay", "+ mass,\narmature"]
+steps = ["friction", "+ self-\ncollision", "+ delay", "+ mass,\narmature"]
 files = ["ladder1_friction", "ladder2_self_collision", "ladder3_delay", "ladder4_mass_armature"]
 allr, nom = [], []
 for f in files:
@@ -119,7 +118,7 @@ for f in files:
     allr.append(100 * sum(not x["failed"] for x in rows) / len(rows))
     c = by_condition(f"{R}/sweeps/{f}.json")["unitree"]
     nom.append(100 * c[0] / c[1])
-fig, ax = plt.subplots(figsize=(3.3, 2.3))
+fig, ax = plt.subplots(figsize=(3.6, 2.5))
 bars(ax, steps, [nom, allr], [AQUA, BLUE], ["independent robot model, nominal", "all 9 conditions"])
 for i, v in enumerate(allr):
     ax.text(i + 0.19, v + 1.5, f"{v:.0f}", ha="center", fontsize=7, color=INK)

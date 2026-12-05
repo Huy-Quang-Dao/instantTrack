@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  @page { size: 1600px 800px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1600px; height: 800px; overflow: hidden; font-family: "Helvetica Neue", Arial, sans-serif; color: #1d1d1f; background: #fff; }
+  .row { display: flex; gap: 16px; padding: 16px 16px 0; }
+  .panel { background: #f5f5f7; border-radius: 18px; padding: 16px 20px 14px; position: relative; }
+  .hd { display: flex; align-items: center; gap: 10px; }
+  .num { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+  h2 { margin: 0; font-size: 30px; letter-spacing: -0.01em; }
+  .sub { margin: 4px 0 0 36px; font-size: 18px; color: #6e6e73; }
+  .p1 { width: 820px; height: 432px; }
+  .pairs { display: flex; gap: 40px; margin-top: 10px; justify-content: center; }
+  .pair { display: flex; gap: 6px; align-items: flex-end; }
+  .fig { text-align: center; }
+  .fig img { height: 285px; display: block; }
+  .tag { display: inline-block; margin-top: 6px; font-size: 16px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+  .bad { background: #fde3d6; color: #a8410f; }
+  .good { background: #dbe9fb; color: #17509a; }
+  .what { font-size: 15px; color: #6e6e73; margin-top: 3px; }
+  .metric { position: absolute; right: 22px; top: 16px; text-align: right; }
+  .metric .big { font-size: 36px; font-weight: 700; color: #257de0; letter-spacing: -0.02em; }
+  .metric .big s { color: #f47230; text-decoration: none; }
+  .metric .small { font-size: 15px; color: #6e6e73; }
+  .p2 { flex: 1; height: 432px; }
+  .stat { margin: 12px 0 0 6px; }
+  .stat .big { font-size: 54px; font-weight: 700; color: #257de0; letter-spacing: -0.02em; line-height: 1; }
+  .stat .lbl { font-size: 20px; font-weight: 600; margin-top: 4px; }
+  .stat .det { font-size: 16px; color: #6e6e73; margin-top: 2px; }
+  .barrow { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 15px; color: #6e6e73; }
+  .bar { height: 9px; border-radius: 5px; }
+  .p3 { margin: 16px; height: 336px; }
+  .strip { display: flex; gap: 11px; margin-top: 10px; }
+  .strip img { width: 208px; height: 236px; object-fit: cover; border-radius: 12px; display: block; }
+</style></head>
+<body>
+<div class="row">
+  <div class="panel p1">
+    <div class="hd"><div class="num" style="background:#6a4ce2">1</div><h2>Retarget on the robot model.</h2></div>
+    <p class="sub">With the robot's joint friction and self-collisions.</p>
+    <div class="metric"><div class="big"><s>26.9%</s> → 0.5%</div><div class="small">self-penetrating frames (&gt; 2 mm)</div></div>
+    <div class="pairs">
+      <div class="pair">
+        <div class="fig"><img src="knees_lafan1_b48.png"><span class="tag bad">idealized robot</span><div class="what">knees through each other</div></div>
+        <div class="fig"><img src="knees_lafan1_r48.png"><span class="tag good">robot model</span><div class="what">same moment</div></div>
+      </div>
+      <div class="pair">
+        <div class="fig"><img src="wrist_lafan1_b48.png"><span class="tag bad">idealized robot</span><div class="what">hand through the hip</div></div>
+        <div class="fig"><img src="wrist_lafan1_r48.png"><span class="tag good">robot model</span><div class="what">same moment</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel p2">
+    <div class="hd"><div class="num" style="background:#f47230">2</div><h2>Track in 15 minutes.</h2></div>
+    <p class="sub">One policy for all 48 clips, one GPU, randomized robot model.</p>
+    <div class="stat"><div class="big">15 min</div><div class="lbl">to train, 0 failed clips from 9 min</div></div>
+    <div class="stat"><div class="big">178/180</div><div class="lbl">sim-to-sim runs survived</div>
+      <div class="barrow"><div class="bar" style="width:300px;background:#257de0"></div>robot-model data</div>
+      <div class="barrow"><div class="bar" style="width:278px;background:#f47230"></div>idealized-robot data, 165</div></div>
+    <div class="stat"><div class="big">100%</div><div class="lbl">survival under 20 ms latency</div><div class="det">82% with idealized-robot data</div></div>
+  </div>
+</div>
+<div class="panel p3">
+  <div class="hd"><div class="num" style="background:#008a17">3</div><h2>Then, on a real robot.</h2></div>
+  <p class="sub">The same policy, unchanged, on the robot's onboard computer (3.9 ms per step): seven LAFAN1 segments.</p>
+  <div class="strip">
+    <img src="real_1.jpg"><img src="real_2.jpg"><img src="real_3.jpg"><img src="real_4.jpg"><img src="real_5.jpg"><img src="real_6.jpg"><img src="real_7.jpg">
+  </div>
+</div>
+</body></html>

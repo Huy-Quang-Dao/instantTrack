@@ -8,8 +8,6 @@
 \usepackage{booktabs}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
-\usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \usepackage{url}
 \definecolor{vblue}{HTML}{257DE0}
@@ -39,16 +37,8 @@ We answer both with the same principle, \emph{match the hardware twice}: retarge
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small}, box/.style={draw=vblue, rounded corners=2pt, thick, align=center, inner sep=4pt, minimum height=11mm, text width=24mm}, data/.style={align=center, text width=20mm, font=\footnotesize}, arr/.style={-{Stealth[length=2mm]}, thick, draw=black!65}]
-\node[data] (h) {human motion\\(mocap)};
-\node[box, right=of h] (r) {physics-aware\\retargeting on\\the robot model};
-\node[data, right=of r] (m) {robot motions\\(friction, self-\\collisions)};
-\node[box, right=of m] (t) {InstantTrack\\15 min, 1 GPU\\randomized robot};
-\node[data, right=of t] (p) {one policy\\(ONNX)};
-\node[box, right=of p, text width=19mm] (d) {real robot\\50\,Hz on board};
-\draw[arr] (h) -- (r); \draw[arr] (r) -- (m); \draw[arr] (m) -- (t); \draw[arr] (t) -- (p); \draw[arr] (p) -- (d);
-\end{tikzpicture}
-\caption{Pipeline. The robot model, with its joint friction and self-collisions, appears twice: in retargeting and in training.}
+\includegraphics[width=\linewidth]{figs/teaser.pdf}
+\caption{\textbf{(1)} Physics-aware retargeting on a model of the robot with its joint friction and self-collisions removes the self-penetration of retargeting on an idealized robot (orange: interpenetrating bodies, at the same moment of two LAFAN1 clips). \textbf{(2)} InstantTrack trains one policy for all clips in 15 minutes on one GPU, on a randomized robot model with the same physics; the policy is robust in sim-to-sim on an independent robot model. \textbf{(3)} The policy runs unchanged on a real Unitree G1.}
 \label{fig:pipeline}
 \end{figure}
 
