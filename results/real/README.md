@@ -12,8 +12,9 @@ RTX 5090, seed 0) unless a row says otherwise.
 | `lafan1_b48` | blinkReactor `retarget_ema_prox` (frictionless, no self-collisions), LAFAN1 human motion | 48 |
 | `lafan1_b34`, `lafan1_k34` | an earlier blinkReactor export, and the public kinematic G1 retarget of the same 34 clips | 34 |
 
-Frames in which the robot's own boxes interpenetrate (`g1_real` self-collision proxies): 26.8 % in `lafan1_b48`,
-0.6 % in `lafan1_r48`.
+Frames in which the robot's own boxes interpenetrate by more than 2 mm (`g1_real` self-collision proxies, every second
+frame, `report/selfpen.py`, per clip in `selfpen.json`): 29.0 % in `lafan1_k34`, 26.9 % in `lafan1_b48`, 0.5 % in
+`lafan1_r48`.
 
 ## Training (`training/`)
 
@@ -61,8 +62,8 @@ The plain `g1` robot (no randomization, frictionless, no self-collisions) on the
 
 `deploy/find_segments.py` (pelvis within 0.8-1 m of the start, 10-25 s, calm upright start) and
 `deploy/segment_sweep.py` (Unitree's model nominal, 20 ms latency, observation noise, pushes; 4 seeds). The 15
-segments run on the robot are listed in `deploy/README.md`; 14 survive 16 of 16 runs, dance2_subject3 165 s 15 of
-16. Not used: jumps1_subject5 226 s (15 of 16, jumps), pushAndStumble1_subject2 207.5 s (16 of 16, but a stumble).
+segments checked are listed in `deploy/README.md`; 14 survive 16 of 16 runs, dance2_subject3 165 s 15 of 16. Seven of
+them ran on the real G1: keys 4, 5, 7, 9, c, d, e. Not used: jumps1_subject5 226 s (15 of 16, jumps), pushAndStumble1_subject2 207.5 s (16 of 16, but a stumble).
 
 ## Hand-over (`handover/`)
 

@@ -120,8 +120,8 @@ python deploy/find_segments.py data/lafan1_r48/*.csv --radius 0.8 --min_s 10 --m
 python deploy/make_config.py $G1/config/policy/instanttrack/dance2_subject1.onnx@9.5:22.5 ... --root $G1 --out $G1/config/config.yaml
 ```
 
-The 15 segments run on the real G1 (blinkReactor real-robot retarget `data/lafan1_r48`, policy `instanttrack_real`,
-15 minutes of training). Floor radius: largest pelvis distance from the start in sim-to-sim on Unitree's model;
+The 15 segments checked for the real G1 (blinkReactor real-robot retarget `data/lafan1_r48`, policy
+`instanttrack_real`, 15 minutes of training); keys 4, 5, 7, 9, c, d and e ran on the robot. Floor radius: largest pelvis distance from the start in sim-to-sim on Unitree's model;
 each segment survives 16 of 16 runs (Unitree's model nominal, 20 ms latency, observation noise, pushes; 4 seeds),
 except dance2_subject3 165 s, 15 of 16 (one fall under pushes):
 
