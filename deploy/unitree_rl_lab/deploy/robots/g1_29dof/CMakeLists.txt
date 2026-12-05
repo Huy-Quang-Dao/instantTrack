@@ -34,6 +34,9 @@ include_directories(
 link_directories(${UNITREE_SDK_PREFIX}/lib)
 set(CMAKE_BUILD_RPATH ${UNITREE_SDK_PREFIX}/lib ${ORT_DIR}/lib)
 set(CMAKE_INSTALL_RPATH ${UNITREE_SDK_PREFIX}/lib ${ORT_DIR}/lib)
+# On the robot, ~/.bashrc sources ROS 2, whose LD_LIBRARY_PATH holds another libddsc (CycloneDDS built with
+# iceoryx). LD_LIBRARY_PATH overrides RUNPATH but not RPATH: link with RPATH so the SDK's CycloneDDS is used.
+set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--disable-new-dtags")
 
 file(GLOB ORT_LIB ${ORT_DIR}/lib/libonnxruntime.so.*.*.*)
 link_libraries(

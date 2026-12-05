@@ -1,0 +1,8 @@
+iteration,train_wall_h,saved_at,eval_at,norm_return,norm_return_framew,n_failed,failed
+748,0.050033,2026-12-03 16:57:35,2026-12-03 17:12:45,0.676526,0.699316,16,dance1_subject1|dance2_subject4|fight1_subject3|jumps1_subject2|multipleActions1_subject1|multipleActions1_subject2|multipleActions1_subject4|push1_subject2|pushAndFall1_subject1|pushAndFall1_subject4|pushAndStumble1_subject2|pushAndStumble1_subject3|walk2_subject3|walk3_subject1|walk3_subject3|walk3_subject4
+1620,0.100049,2026-12-03 17:00:35,2026-12-03 17:12:45,0.812426,0.818232,3,dance2_subject4|jumps1_subject2|multipleActions1_subject1
+2000,0.120619,2026-12-03 17:01:49,2026-12-03 17:12:45,0.840181,0.840268,1,dance2_subject4
+2539,0.150037,2026-12-03 17:03:35,2026-12-03 17:12:45,0.859248,0.859010,0,
+3431,0.200041,2026-12-03 17:06:35,2026-12-03 17:12:45,0.861722,0.861155,0,
+4000,0.231709,2026-12-03 17:08:29,2026-12-03 17:12:45,0.866178,0.865757,0,
+4328,0.250044,2026-12-03 17:09:35,2026-12-03 17:12:45,0.869137,0.868105,0,

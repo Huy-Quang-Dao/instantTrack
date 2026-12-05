@@ -124,6 +124,7 @@ def main():
 
         viewer = mj_viewer.launch_passive(model, robot.d)
     trace, fell_at = [], None
+    peak_dq, peak_tau = 0.0, 0.0  # over each 20 ms trace window: largest joint speed, largest torque / effort limit
     n_state = int(round(1.0 / a.state_hz / a.sim_dt))
     t_start = time.monotonic()
     k = 0
@@ -140,6 +141,8 @@ def main():
         q, dq = robot.d.qpos[robot.qadr], robot.d.qvel[robot.vadr]
         tau = c["tau"] + c["kp"] * (c["q"] - q) + c["kd"] * (c["dq"] - dq)
         robot.d.qfrc_applied[robot.vadr] = np.clip(tau, -effort, effort)
+        peak_dq = max(peak_dq, float(np.abs(dq).max()))
+        peak_tau = max(peak_tau, float((np.abs(tau) / effort).max()))
         robot._gantry()
         mujoco.mj_step(robot.m, robot.d)
         if k % n_state == 0:
@@ -159,7 +162,9 @@ def main():
             pub.Write(st)
         if k % 20 == 0:
             z, tilt = float(robot.d.xpos[robot.pelvis][2]), robot.tilt()
-            trace.append((round(t, 3), round(z, 4), round(tilt, 4)))
+            # t, pelvis height, tilt, peak joint speed (rad/s), peak torque / effort limit, left hip pitch kp (phase)
+            trace.append((round(t, 3), round(z, 4), round(tilt, 4), round(peak_dq, 2), round(peak_tau, 3), round(float(c["kp"][0]), 1)))
+            peak_dq, peak_tau = 0.0, 0.0
             if fell_at is None and robot.support is None and (tilt > 1.0 or z < 0.35) and t > 1.0:
                 fell_at = t
                 print(f"sim_dds: robot fell at {t:.2f} s", flush=True)

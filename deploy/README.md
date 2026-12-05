@@ -116,9 +116,25 @@ from Velocity standing still; `make_config.py clip.onnx@t0:t1` plays one segment
 radius the simulated robot actually used (tracking adds some drift to the reference's).
 
 ```bash
-python deploy/find_segments.py data/lafan1_b48/*.csv --radius 1.0 --min_s 10 --max_s 30
-python deploy/make_config.py $G1/config/policy/instanttrack/dance2_subject1.onnx@9.5:22.7 ... --root $G1 --out $G1/config/config.yaml
+python deploy/find_segments.py data/lafan1_r48/*.csv --radius 0.8 --min_s 10 --max_s 25 --top 2
+python deploy/make_config.py $G1/config/policy/instanttrack/dance2_subject1.onnx@9.5:22.5 ... --root $G1 --out $G1/config/config.yaml
 ```
+
+The 15 segments run on the real G1 (blinkReactor real-robot retarget `data/lafan1_r48`, policy `instanttrack_real`,
+15 minutes of training). Floor radius: largest pelvis distance from the start in sim-to-sim on Unitree's model;
+each segment survives 16 of 16 runs (Unitree's model nominal, 20 ms latency, observation noise, pushes; 4 seeds),
+except dance2_subject3 165 s, 15 of 16 (one fall under pushes):
+
+| key | segment | radius | key | segment | radius |
+|---|---|---|---|---|---|
+| 4 | dance2_subject1 9.5-22.5 s | 0.5 m | c | dance2_subject4 88.5-111.4 s | 0.7 m |
+| 5 | dance2_subject1 56.5-69.9 s | 0.7 m | d | dance2_subject3 40.5-57.6 s | 0.7 m |
+| 6 | dance2_subject3 165-176.2 s | 0.7 m | e | dance1_subject3 6-30.1 s | 0.3 m |
+| 7 | dance1_subject2 13-23.4 s | 1.2 m | f | sprint1_subject2 131-141.1 s | 0.3 m |
+| 8 | dance2_subject5 26.5-40.3 s | 1.0 m | g | dance2_subject4 213-224.1 s | 0.7 m |
+| 9 | fight1_subject3 127.5-146.8 s | 0.9 m | h | walk1_subject5 231.5-241.7 s | 0.7 m |
+| a | fightAndSports1_subject4 63-85.6 s | 1.1 m | i | walk1_subject2 29-39.4 s | 0.9 m |
+| b | walk1_subject5 216-227.8 s | 0.4 m |   |   |   |
 
 ## Keys and buttons
 
@@ -158,23 +174,33 @@ than `max_tilt_error`, 0.8 in the z axis's vertical component, so motions that b
 
 > Read this before the first run. Start with short, slow motions and the robot on a gantry.
 
-1. **Network.** Connect the computer to the robot by Ethernet, give it an address in the robot's subnet
-   (192.168.123.x, not .161 or .164) and find the interface name (`ip a`).
-2. **Robot mode.** The robot's built-in motion control must not run while `g1_ctrl` sends low-level commands: with
-   the robot suspended on the gantry and in damping mode, enter debug mode from the Unitree remote as described in
-   Unitree's G1 developer documentation. `g1_ctrl` refuses to start if another process already publishes
-   `rt/lowcmd`.
-3. **Start.** `./g1_ctrl --network <interface>`; the robot is in Passive (damping).
-4. **Stand.** `3` (or L2 + up): FixStand, robot still on the gantry, then lower it until the feet carry the weight
-   with a slack rope.
-5. **Balance.** `2` (or R1 + X): Velocity, Unitree's walking policy, holds the robot on its feet. Check that it
-   stands steadily before going on.
-6. **Motion.** `4` (or L2 hold + up): the policy takes over from the current pose. Keep a hand on `1` (Passive)
-   and on the gantry.
+`deploy/robot/` holds the launcher used on the robot's computer (`run_real.sh`, `check_mode.py`, its README): it
+unsets the ROS 2 environment that the robot's `~/.bashrc` may load (another `libddsc`, a CycloneDDS configuration on
+the Wi-Fi interface), checks the robot network, that no other `g1_ctrl` runs and that Unitree's built-in controller
+is limp (zero torque or damping), then starts `g1_ctrl` on the robot's internal interface (`enP8p1s0` on the G1's
+Jetson). `g1_ctrl` links its own CycloneDDS with RPATH, so the ROS one cannot be loaded instead.
+
+1. **Network.** Robot computer: `ssh unitree@192.168.123.164` over the robot cable (a computer address in
+   192.168.123.x, not .161 or .164), or over Wi-Fi.
+2. **Robot mode.** With the robot suspended on the gantry, damp Unitree's built-in controller (L2 + B) or leave it
+   in zero torque. `g1_ctrl` releases the built-in control itself at start-up (unitree_rl_lab's `go2::shutdown`).
+3. **Start.** `bash run_real.sh`; the robot is in Passive (damping).
+4. **Stand.** `3` (or L2 + up): FixStand, then lower the gantry until the feet carry the weight with a slack rope.
+5. **Balance.** `2` (or R1 + X): Velocity, Unitree's walking policy, holds the robot on its feet.
+6. **Motion.** A motion key. Keep a hand on `1` (Passive) and on the gantry.
 7. **Stop.** `2` back to Velocity at any time, `1` for damping. A finished motion returns to Velocity.
 
-First runs: one motion, `time_end` of a few seconds (`make_config.py --time_end 5`), then longer clips. Check the
-logged CSV (`--log`): inference time, observation ranges, actions.
+**Hand-over to Velocity.** Velocity's motor gains are about three times the policy's (knee 150 vs 99 N m/rad, arms
+40 vs 14) and its default pose differs (knee 0.3 vs 0.67 rad); the switch back after a motion is a hard one. In DDS
+sim-to-sim on Unitree's model the peak torque command at that switch reaches 3.3-6.6 times the motor limit on the 8
+first segments (0.9-2.2 when entering a motion), and on the real robot the G1 once fell backwards right after
+returning to Velocity. The hardware runs on the project page therefore start and end each motion in a separate
+whole-body standing controller of ours that uses the policy's actuator gains; it is not part of this release.
+Cross-fading Velocity in over 1 s made 3 of 8 segments fall in DDS sim-to-sim (Velocity does not know that its
+command is only partly applied and over-reacts), so the release keeps Unitree's hard switch.
+
+Logging: `make_config.py --log` writes every step of a motion (index, inference time, observation, action) to
+`log/<state>_<time>.csv`.
 
 ## Files
 
@@ -187,6 +213,8 @@ logged CSV (`--log`): inference time, observation ranges, actions.
 | `make_config.py` | controller `config.yaml` for a set of policies (keys, buttons) |
 | `test_obs_parity.py`, `test_obs_training.py` | C++ = Python = training observation |
 | `setup.sh` | clone Unitree's repositories at pinned commits, build, apply the overlay |
+| `find_segments.py` | segments of a clip that stay in a small floor area and start calm and upright |
+| `robot/` | launcher with pre-flight checks for the robot's computer, ONNX timing check |
 | `unitree_rl_lab/` | overlay: `State_InstantTrack`, `InstantTrackObs.h`, keyboard transitions, CMake, parity test |
 
 The overlay's modified upstream files (`FSMState.h`, `main.cpp`, `CMakeLists.txt`) keep Unitree's Apache-2.0

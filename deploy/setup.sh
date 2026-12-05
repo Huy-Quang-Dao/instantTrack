@@ -39,12 +39,18 @@ cmake --install "$DIR/unitree_sdk2/build" >> "$DIR/sdk_build.log"
 
 # ONNX Runtime for aarch64 (unitree_rl_lab ships the x86-64 build only)
 if [ "$(uname -m)" = "aarch64" ] && [ ! -d "$DIR/unitree_rl_lab/deploy/thirdparty/onnxruntime-linux-aarch64-1.22.0" ]; then
+  TP="$DIR/unitree_rl_lab/deploy/thirdparty"
   URL=https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-aarch64-1.22.0.tgz
-  if ! curl -sfL "$URL" | tar -xz -C "$DIR/unitree_rl_lab/deploy/thirdparty"; then
-    echo "Could not download $URL. Put an aarch64 ONNX Runtime 1.22 (include/, lib/) at"
-    echo "$DIR/unitree_rl_lab/deploy/thirdparty/onnxruntime-linux-aarch64-1.22.0 and rerun, or run the"
-    echo "controller on an x86-64 computer connected to the robot by Ethernet."
-    exit 1
+  if ! curl -sfL "$URL" | tar -xz -C "$TP" 2>/dev/null; then
+    # fallback: the library of the official manylinux aarch64 wheel, with the (architecture-independent) headers of
+    # the x86-64 package that unitree_rl_lab ships
+    O="$TP/onnxruntime-linux-aarch64-1.22.0"
+    WHL=$(curl -sf https://pypi.org/pypi/onnxruntime/1.22.0/json | python3 -c "import json,sys; print([u['url'] for u in json.load(sys.stdin)['urls'] if 'cp310' in u['filename'] and 'aarch64' in u['filename']][0])")
+    rm -rf "$O" && mkdir -p "$O/lib" && curl -sfL -o "$O/ort.whl" "$WHL" \
+      && unzip -qjo "$O/ort.whl" onnxruntime/capi/libonnxruntime.so.1.22.0 -d "$O/lib" && rm "$O/ort.whl" \
+      && ln -sf libonnxruntime.so.1.22.0 "$O/lib/libonnxruntime.so.1" && ln -sf libonnxruntime.so.1 "$O/lib/libonnxruntime.so" \
+      && cp -r "$TP/onnxruntime-linux-x64-1.22.0/include" "$O/" \
+      || { echo "Could not get ONNX Runtime 1.22 for aarch64: put it (include/, lib/) at $O and rerun"; exit 1; }
   fi
 fi
 
