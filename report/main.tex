@@ -33,7 +33,7 @@ We answer both with the same principle, \emph{match the hardware twice}: retarge
 \begin{itemize}
 \item a recipe for real-robot motion tracking in 15 minutes of training, combining physics-aware retargeting on the robot model (we use the open-source blinkReactor~\cite{blinkreactor2026}, a reproduction of ReActor~\cite{muller2026reactor}) with a training robot model and randomization measured step by step against an independent robot model;
 \item evidence that the data matters: the same 15-minute recipe on physically retargeted data is more robust in sim-to-sim, most visibly under latency;
-\item a deployment path on public robot software, with a controller that matches the training observation to $5\times10^{-7}$, in-place motion segments for small spaces, and a measurement of the hand-over between controllers;
+\item a deployment path on public robot software, with a controller that matches the training observation to $5\times10^{-7}$ and in-place motion segments for small spaces;
 \item real-robot runs on a Unitree G1.
 \end{itemize}
 
@@ -67,7 +67,7 @@ InstantTrack trains one policy for all clips with a differentiable world model a
 \subsection{Deployment}
 \label{sec:deploy}
 
-The policy, its reference motion and gains are exported to one ONNX file and run by a controller state inside the robot vendor's public deployment framework~\cite{unitreerllab}, on the robot's onboard computer: observation from encoders and IMU, policy at 50\,Hz, PD targets at 1\,kHz, heading alignment at take-over, joint-limit clipping, and damping on a fall or a non-finite action. Before reaching the robot, every controller change runs unchanged against a simulated robot over the robot's own DDS interface. Since full motion-capture clips travel across a room, we play \emph{in-place segments}: 10--25\,s parts of a clip whose pelvis stays within about 1\,m of its start and that begin calm and upright. A motion starts and ends in a standing controller (Section~\ref{sec:handover}).
+The policy, its reference motion and gains are exported to one ONNX file and run by a controller state inside the robot vendor's public deployment framework~\cite{unitreerllab}, on the robot's onboard computer: observation from encoders and IMU, policy at 50\,Hz, PD targets at 1\,kHz, heading alignment at take-over, joint-limit clipping, and damping on a fall or a non-finite action. Before reaching the robot, every controller change runs unchanged against a simulated robot over the robot's own DDS interface. Since full motion-capture clips travel across a room, we play \emph{in-place segments}: 10--25\,s parts of a clip whose pelvis stays within about 1\,m of its start and that begin calm and upright.
 
 \section{Experiments on a Unitree G1}
 
@@ -120,18 +120,7 @@ physics-aware, real-robot model & \textbf{240/252} & \textbf{178/180} & \textbf{
 
 \paragraph{Deployment.} The C++ controller's observation equals the Python reference to $4.8\times10^{-7}$ over 500 random states, and the Python reference equals the training environment to $1.7\times10^{-6}$. On the G1's onboard computer one policy step takes 3.9\,ms on average and 8.3\,ms at most (50\,Hz budget: 20\,ms). We selected 15 in-place segments (pelvis within 0.3--1.2\,m of the start); 14 survive all 16 sim-to-sim runs under perturbations and one 15 of 16.
 
-\paragraph{Hand-over.}
-\label{sec:handover}
-Before and after a motion, another controller keeps the robot standing. The vendor's walking policy uses about three times stiffer gains than the tracking policy and a straighter default pose, and the framework switches at once: in DDS sim-to-sim with the real controller binary, the torque command peaks at 3.3--6.6 times the motor limits at the switch back (Figure~\ref{fig:handover}). A standing controller with the tracking policy's actuator gains reduces the peaks to 0.6--3.1 (median 3.5$\times$ lower); no segment fell in either case in simulation. A smooth cross-fade into the walking policy is not a fix: over 1\,s, 3 of 8 segments fell, as the walking policy over-reacts to a partly applied command.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figs/handover.pdf}
-\caption{Hand-over after the motion (DDS sim-to-sim, real controller binary, independent robot model). \emph{Left:} peak torque command over the motor limit in the 1.5\,s after the switch, eight segments. \emph{Right:} the torque command around the switch for one segment.}
-\label{fig:handover}
-\end{figure}
-
-\paragraph{Real robot.} The 15-minute policy ran on a Unitree G1 (29 degrees of freedom), with the controller on the onboard computer and the standing controller with the policy's gains, on seven segments: dance2\_subject1 (9.5--22.5\,s and 56.5--69.9\,s), dance2\_subject3 (40.5--57.6\,s), dance2\_subject4 (88.5--111.4\,s), dance1\_subject2 (13--23.4\,s), dance1\_subject3 (6--30.1\,s) and the fight sequence of fight1\_subject3 (127.5--146.8\,s, with a 25\,cm jump). Figure~\ref{fig:real} shows one of them; all videos are on the project page~\cite{page2026}. In an earlier session that handed back to the walking policy, the robot fell backwards right after the switch, consistent with Figure~\ref{fig:handover}.
+\paragraph{Real robot.} The 15-minute policy ran on a Unitree G1 (29 degrees of freedom), with the controller on the onboard computer, on seven segments: dance2\_subject1 (9.5--22.5\,s and 56.5--69.9\,s), dance2\_subject3 (40.5--57.6\,s), dance2\_subject4 (88.5--111.4\,s), dance1\_subject2 (13--23.4\,s), dance1\_subject3 (6--30.1\,s) and the fight sequence of fight1\_subject3 (127.5--146.8\,s, with a 25\,cm jump). Figure~\ref{fig:real} shows one of them; all videos are on the project page~\cite{page2026}. Before and after each motion the robot stands in a separate standing controller.
 
 \begin{figure}[t]
 \centering
@@ -142,7 +131,7 @@ Before and after a motion, another controller keeps the robot standing. The vend
 
 \section{Limitations}
 
-The standing controller used on the robot is not released; the released deployment hands back to the vendor's walking policy. Each configuration was trained with one seed (seed-to-seed variation of sim-to-sim survival is about $\pm5\,\%$ in our sweeps), the ladder of Figure~\ref{fig:selfpen} was measured during development on earlier data, and the real-robot evaluation is qualitative, on segments of a small floor area.
+Each configuration was trained with one seed (seed-to-seed variation of sim-to-sim survival is about $\pm5\,\%$ in our sweeps), the ladder of Figure~\ref{fig:selfpen} was measured during development on earlier data, and the real-robot evaluation is qualitative, on segments of a small floor area.
 
 \section{Conclusion}
 

@@ -128,29 +128,4 @@ ax.legend(loc="upper left")
 style(ax)
 fig.tight_layout(); fig.savefig("report/figs/ladder.pdf"); plt.close(fig)
 
-# 5. hand-over: exit peaks per segment and one trace
-def peaks(path, kp_policy=40.18):
-    t, z, tilt, dq, tau, kp = np.array(json.load(open(path))["trace"]).T
-    idx = np.nonzero(np.abs(kp - kp_policy) < 0.5)[0]
-    i_out = idx[-1] + 1
-    w = (t >= t[i_out] - 0.1) & (t <= t[i_out] + 1.5)
-    return tau[w].max(), (t - t[i_out], tau, tilt)
-
-
-keys8 = list("456789ab")
-v = [peaks(f"{R}/handover/velocity/key_{k}.json")[0] for k in keys8]
-s = [peaks(f"{R}/handover/standing/key_{k}.json")[0] for k in keys8]
-fig, axs = plt.subplots(1, 2, figsize=(6.9, 2.2), gridspec_kw={"width_ratios": [1.15, 1]})
-bars(axs[0], [f"seg. {i + 1}" for i in range(8)], [v, s], [ORANGE, BLUE],
-     ["walking policy, immediate switch", "standing controller with policy gains"])
-axs[0].axhline(1.0, color=INK2, lw=0.8, ls="--", label="motor limit")
-axs[0].set_ylabel("peak torque / limit, exit"); axs[0].set_ylim(0, 8); axs[0].legend(loc="upper left", fontsize=7); style(axs[0])
-for path, c, lab in [(f"{R}/handover/velocity/key_7.json", ORANGE, "walking policy"), (f"{R}/handover/standing/key_7.json", BLUE, "standing controller")]:
-    _, (tt, tau, tilt) = peaks(path)
-    m = (tt > -1) & (tt < 3)
-    axs[1].plot(tt[m], tau[m], color=c, lw=1.3, label=lab)
-axs[1].axvline(0, color=INK2, lw=0.8); axs[1].text(0.05, axs[1].get_ylim()[1] * 0.92, "hand-over", fontsize=7, color=INK2)
-axs[1].set_xlabel("time from the end of the motion (s)"); axs[1].set_ylabel("torque / limit (segment 7)")
-axs[1].legend(loc="upper right"); style(axs[1], "both")
-fig.tight_layout(); fig.savefig("report/figs/handover.pdf"); plt.close(fig)
 print("figures written")
