@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>InstantTrack + blinkReactor on a real G1</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Human motion retargeted with physics for the robot that performs it (blinkReactor), tracked by one policy trained in 15 minutes on one GPU (InstantTrack), run unchanged on a Unitree G1.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="InstantTrack">
+<meta property="og:title" content="InstantTrack + blinkReactor on a real G1">
+<meta property="og:description" content="Physics-aware retargeting and a 15-minute tracking policy, on a real Unitree G1.">
+<meta property="og:url" content="https://huy-quang-dao.github.io/instantTrack/real/">
+<meta property="og:image" content="https://huy-quang-dao.github.io/instantTrack/real/media/real4.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<style>
+  .hero{padding-bottom:0}
+  .t-short{display:none}
+  @media (max-width:520px){.t-long{display:none}.t-short{display:inline}.nav .hide-sm{display:none}}
+  .hero-sub{max-width:720px;margin-inline:auto}
+  .lead-video{margin-top:48px;border-radius:28px;overflow:hidden;background:var(--band);aspect-ratio:16/9}
+  .lead-video video{width:100%;height:100%;object-fit:cover;display:block}
+  .vgrid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:40px}
+  @media (min-width:735px){.vgrid{grid-template-columns:1fr 1fr;gap:20px}}
+  @media (min-width:1069px){.vgrid{grid-template-columns:1fr 1fr 1fr}}
+  .vgrid video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:18px;background:var(--fill);display:block}
+  .note{margin:16px 0 0;font-size:14px;color:var(--ink2)}
+  .cards{display:grid;grid-template-columns:1fr;gap:20px;margin-top:48px}
+  @media (min-width:900px){.cards{grid-template-columns:1fr 1fr 1fr}}
+  .card{background:var(--page);border-radius:24px;padding:28px}
+  .band .card{background:var(--page)}
+  .card h3{font:600 24px/1.17 var(--display);margin:0 0 6px;letter-spacing:-.01em}
+  .card .role{font:500 14px/1.3 var(--text);color:var(--blue);margin:0 0 14px}
+  .card p{margin:0 0 12px;color:var(--ink2);font-size:16px}
+  .card ul{margin:0;padding-left:18px;color:var(--ink2);font-size:16px}
+  .card li{margin:4px 0}
+  .card b{color:var(--ink);font-weight:600}
+  .card a{font-size:15px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:28px 20px;margin-top:48px}
+  @media (min-width:900px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat .n{font:600 44px/1 var(--display);letter-spacing:-.02em;margin:0}
+  .stat .l{margin:8px 0 0;font-size:15px;color:var(--ink2)}
+  .tbl{width:100%;border-collapse:collapse;margin-top:28px;font-size:15px}
+  .tbl th,.tbl td{padding:10px 12px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:top}
+  .tbl th{font-weight:600;color:var(--ink)}
+  .tbl td{color:var(--ink2)}
+  .tbl td.num,.tbl th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tbl tr.best td{color:var(--ink);font-weight:600}
+  .tblwrap{overflow-x:auto}
+  h2.sub{font:600 28px/1.15 var(--display);letter-spacing:-.01em;margin:64px 0 0}
+  @media (min-width:735px){h2.sub{font-size:34px}}
+  .copy p{margin:16px 0 0}
+  .flow{font:400 14px/1.6 var(--mono);background:var(--page);border-radius:16px;padding:18px 20px;margin-top:24px;overflow-x:auto;color:var(--ink);white-space:pre}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="nav" aria-label="InstantTrack real robot">
+  <a class="nav-title" href="#top"><span class="t-long">InstantTrack + blinkReactor</span><span class="t-short">Real G1</span></a>
+  <a class="pill out" href="../">InstantTrack</a>
+  <a class="pill out hide-sm" href="https://github.com/RoboticsResearchHubVN/blinkReactor">blinkReactor</a>
+  <a class="pill solid" href="https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor">Code</a>
+</nav>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">InstantTrack + blinkReactor</p>
+    <h1 class="hx">Human motion. <br>A real G1. Fifteen minutes.</h1>
+    <p class="hero-sub">blinkReactor retargets human motion in simulation, on the robot that will perform it, with its joint friction and self-collisions. InstantTrack learns to track all of it in 15 minutes on one GPU. The policy then runs on a Unitree G1, unchanged.</p>
+  </div>
+  <div class="wrap-mid">
+    <div class="lead-video">
+      <video id="lead" src="media/real4.mp4" poster="media/real4.jpg" muted loop playsinline autoplay preload="metadata" aria-label="A Unitree G1 dances on a mat, tracking a retargeted LAFAN1 dance with an InstantTrack policy."></video>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="videos">
+  <div class="wrap">
+    <p class="eyebrow">Real robot</p>
+    <h2 class="hl-head">Every clip from one policy.</h2>
+    <p class="lede" style="margin-top:16px">LAFAN1 dances, a fight and walks, cut to segments that fit a few square meters. One policy, trained once on all 48 retargeted clips; the segment is the only thing that changes between videos.</p>
+    <div class="vgrid">
+      <video data-src="media/real1.mp4" poster="media/real1.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 1."></video>
+      <video data-src="media/real2.mp4" poster="media/real2.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 2."></video>
+      <video data-src="media/real3.mp4" poster="media/real3.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 3."></video>
+      <video data-src="media/real5.mp4" poster="media/real5.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 4."></video>
+      <video data-src="media/real6.mp4" poster="media/real6.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 5."></video>
+      <video data-src="media/real7.mp4" poster="media/real7.jpg" muted loop playsinline preload="none" aria-label="Real G1, LAFAN1 segment 6."></video>
+    </div>
+    <p class="note">The background is blurred at the edges. Before and after each motion the robot stands in a separate standing controller of ours that uses the policy's motor gains (not part of the release; see <a href="#handover">Hand-over</a>).</p>
+  </div>
+</section>
+
+<section class="sec band" id="pipeline">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2 class="hl-head">Retarget with physics. <br>Track in minutes. Deploy as is.</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>blinkReactor</h3>
+        <p class="role">Physics-aware retargeting</p>
+        <p>A tracking policy drives the simulated G1 towards targets built from the human skeleton, while an upper level moves the targets where the robot cannot follow (ReActor's bilevel scheme, trained with InstantTrack's world-model loop). The output is the robot's own simulated motion.</p>
+        <ul>
+          <li>Retargets on the robot it will run on: Unitree's joint friction per motor, self-collisions between arms, trunk and legs</li>
+          <li>Self-penetrating frames: <b>26.8 % → 0.6 %</b> on LAFAN1</li>
+          <li><b>0 of 49</b> LAFAN1 clips fail; residual assistance 0.4 % of the weight</li>
+        </ul>
+        <p style="margin-top:14px"><a href="https://github.com/RoboticsResearchHubVN/blinkReactor">github.com/RoboticsResearchHubVN/blinkReactor</a></p>
+      </article>
+      <article class="card">
+        <h3>InstantTrack</h3>
+        <p class="role">Whole-body tracking in minutes</p>
+        <p>One differentiable world model and a policy learned through imagined rollouts (SuperMimic), with InstantTrack's systems and training changes. For the real robot it trains on a G1 with joint friction, self-collisions and domain randomization.</p>
+        <ul>
+          <li>All 48 retargeted clips, <b>15 minutes</b> on one RTX 5090</li>
+          <li>No failed clip from <b>9 minutes</b> on</li>
+          <li>Randomized: friction, damping, armature, torso and link masses, motor gains, 0-20 ms command delay, pushes</li>
+        </ul>
+        <p style="margin-top:14px"><a href="https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor">github.com/Huy-Quang-Dao/instantTrack</a></p>
+      </article>
+      <article class="card">
+        <h3>Deployment</h3>
+        <p class="role">From ONNX to the motors</p>
+        <p>The policy, its reference motion and its gains are exported to one ONNX file and run by a controller state inside Unitree's public unitree_rl_lab framework, on the robot's own computer.</p>
+        <ul>
+          <li><b>3.9 ms</b> per 50 Hz step on the G1's Jetson (8.3 ms worst)</li>
+          <li>Observation of the C++ controller equal to the Python reference to 4.8e-7</li>
+          <li>In-place segments: the parts of a clip that stay within about 1 m</li>
+          <li>Checked first in sim-to-sim on Unitree's own G1 model, through DDS</li>
+        </ul>
+      </article>
+    </div>
+<div class="flow">human motion (LAFAN1 BVH) ──blinkReactor──▶ robot motion (48 clips) ──InstantTrack, 15 min──▶ one policy
+     ──export──▶ ONNX ──unitree_rl_lab FSM on the G1──▶ motors at 50 Hz (targets) / 1 kHz (PD)</div>
+  </div>
+</section>
+
+<section class="sec" id="numbers">
+  <div class="wrap">
+    <p class="eyebrow">Results</p>
+    <h2 class="hl-head">Physical data makes a sturdier policy.</h2>
+    <div class="stats">
+      <div class="stat"><p class="n">15 min</p><p class="l">training on one GPU, all 48 clips</p></div>
+      <div class="stat"><p class="n">178/180</p><p class="l">sim-to-sim runs survived (vs 165/180 with frictionless retargeting)</p></div>
+      <div class="stat"><p class="n">0.6 %</p><p class="l">self-penetrating frames in the training data (was 26.8 %)</p></div>
+      <div class="stat"><p class="n">3.9 ms</p><p class="l">policy step on the robot's computer</p></div>
+    </div>
+
+    <h2 class="sub">Same policy recipe, different retargeting.</h2>
+    <p class="copy" style="margin-top:12px">Sim-to-sim on CPU MuJoCo with explicit PD at 1 kHz, 9 conditions (the training scene; Unitree's own G1 model; on Unitree's model: 10 and 20 ms latency, observation noise, ±15 % motor gains, 5 % heavier links, 0.5 m/s kicks, floor friction ×0.7), 4 seeds, 60 s per run. "5 clips" leaves out a jump clip and a 5.5 m/s sprint.</p>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Training data (InstantTrack, 15 min)</th><th class="num">All runs</th><th class="num">5 clips</th><th class="num">Unitree model</th></tr></thead>
+      <tbody>
+        <tr><td>blinkReactor, frictionless robot without self-collisions</td><td class="num">229 / 252</td><td class="num">165 / 180</td><td class="num">28 / 28</td></tr>
+        <tr class="best"><td>blinkReactor on the real-robot model (friction, self-collisions)</td><td class="num">240 / 252</td><td class="num">178 / 180</td><td class="num">28 / 28</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 class="sub">What it takes to cross the sim-to-sim gap.</h2>
+    <p class="copy" style="margin-top:12px">A policy for the plain training robot tracks well in its own scene but falls on Unitree's model. Each step adds one physical effect to the training robot (same sweep; data from an earlier blinkReactor export of 34 clips, one seed per step).</p>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Training robot</th><th class="num">Training</th><th class="num">All runs</th><th class="num">Unitree model</th></tr></thead>
+      <tbody>
+        <tr><td>Unitree joint friction, randomized</td><td class="num">1.5 h</td><td class="num">49 / 252</td><td class="num">4 / 28</td></tr>
+        <tr><td>+ self-collisions (box proxies)</td><td class="num">1.5 h</td><td class="num">165 / 252</td><td class="num">26 / 28</td></tr>
+        <tr><td>+ 0-20 ms command delay</td><td class="num">15 min</td><td class="num">195 / 252</td><td class="num">19 / 28</td></tr>
+        <tr class="best"><td>+ torso mass and rotor armature randomization</td><td class="num">15 min</td><td class="num">228 / 252</td><td class="num">28 / 28</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 class="sub" id="handover">Hand-over.</h2>
+    <div class="copy">
+      <p>A motion starts and ends in a standing controller. Unitree's walking policy uses motor gains about three times the tracking policy's (knee 150 vs 99 N m/rad, arms 40 vs 14) and a different default pose, so switching back to it after a motion jolts the robot; on the real G1 it once fell backwards right after the switch. In the real controller against a simulated G1 (DDS), the torque command at that switch peaks at 3.3–6.6 times the motor limit; with a standing controller that uses the policy's gains, at 0.6–3.1. The videos use the latter. Cross-fading the walking policy in over one second made 3 of 8 segments fall: it over-reacts to a command that is only partly applied.</p>
+    </div>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Standing controller (DDS sim-to-sim, Unitree model)</th><th class="num">Segments</th><th class="num">Falls</th><th class="num">Torque / limit, into motion</th><th class="num">out of motion</th></tr></thead>
+      <tbody>
+        <tr><td>Unitree's walking policy, hard switch</td><td class="num">8</td><td class="num">0</td><td class="num">0.9–2.2</td><td class="num">3.3–6.6</td></tr>
+        <tr class="best"><td>Standing controller with the policy's gains</td><td class="num">15</td><td class="num">0</td><td class="num">0.8–3.1</td><td class="num">0.6–3.1</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec band" id="limits">
+  <div class="wrap-copy copy">
+    <p class="eyebrow" style="color:var(--ink)">Limitations</p>
+    <p>The standing controller used before and after the motions on the real robot is not released; the released controller hands over to Unitree's walking policy. Retargeting on the real-robot model makes the jump clip harder to track (26 of 36 sim-to-sim runs, against 32 of 36 with frictionless retargeting). The motions keep a small residual assistance force during retargeting (0.4 % of the weight): removing it entirely made retargeting training collapse. Results are one seed of each run; the real-robot evaluation is qualitative.</p>
+  </div>
+</section>
+
+<section class="sec paper" id="cite">
+  <div class="wrap">
+    <p class="eyebrow">Open source · MIT</p>
+    <h2>InstantTrack + blinkReactor: Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real Unitree G1</h2>
+    <p class="authors"><span>Huy-Quang-Dao</span></p>
+    <div class="btns"><a class="btn solid" href="https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor">Code (InstantTrack)</a><a class="btn" href="https://github.com/RoboticsResearchHubVN/blinkReactor">Code (blinkReactor)</a><a class="btn" href="https://github.com/Huy-Quang-Dao/instantTrack/blob/instanttrack-blinkreactor/report/instanttrack_blinkreactor_report.pdf">Technical report</a></div>
+    <div class="bib">
+      <div class="bib-head"><span>BibTeX</span><button class="copybtn" id="bibCopy" type="button">Copy</button></div>
+<pre id="bibText">@misc{instanttrack_blinkreactor2026,
+  title  = {{InstantTrack} + {blinkReactor}: Physics-Aware Retargeting and
+            Minute-Scale Motion Tracking on a Real {Unitree G1}},
+  author = {Huy-Quang-Dao},
+  year   = {2026},
+  url    = {https://huy-quang-dao.github.io/instantTrack/real/}
+}</pre>
+    </div>
+    <p class="credit" style="max-width:760px;margin:28px auto 0;font-size:14px;line-height:1.5;color:var(--ink2)">Built on SuperMimic, ReActor, InstantMimic, BlinkMimic, mjlab, MuJoCo Warp, Unitree's unitree_rl_lab, unitree_sdk2 and unitree_mujoco, and LAFAN1 (Ubisoft La Forge). Videos show motions derived from LAFAN1 (CC BY-NC-ND 4.0), for non-commercial research and illustration only. Independent work, not affiliated with or endorsed by Unitree or the authors of the works above.</p>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var vids = document.querySelectorAll(".vgrid video");
+  if (!("IntersectionObserver" in window)) {
+    vids.forEach(function (v) { v.src = v.dataset.src; v.controls = true; });
+    return;
+  }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target;
+      if (e.isIntersecting) {
+        if (!v.src) v.src = v.dataset.src;
+        var p = v.play(); if (p && p.catch) p.catch(function () { v.controls = true; });
+      } else if (v.src) { v.pause(); }
+    });
+  }, { threshold: 0.35 });
+  vids.forEach(function (v) { io.observe(v); });
+  var btn = document.getElementById("bibCopy");
+  btn.addEventListener("click", function () {
+    var t = document.getElementById("bibText").textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+      btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500);
+    }, function () {});
+  });
+})();
+</script>
+</body>
+</html>
