@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use InstantTrack, please cite it as below."
+message: "If you use InstantTrack, please cite the paper in preferred-citation. To refer to a specific code release, cite the software as below."
 type: software
 title: "InstantTrack: Whole-Body Motion Tracking for the Unitree G1 in Minutes on One GPU"
 authors:
@@ -16,3 +16,19 @@ keywords:
   - motion tracking
   - robot learning
   - Unitree G1
+preferred-citation:
+  type: article
+  title: "Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real Robot"
+  authors:
+    - family-names: Dao
+      given-names: Huy Quang
+    - family-names: Nguyen
+      given-names: Le Chuong
+  year: 2026
+  month: 12
+  journal: "arXiv preprint"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.09601"
+      description: arXiv identifier
+  url: "https://arxiv.org/abs/2612.09601"

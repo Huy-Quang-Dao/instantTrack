@@ -1,5 +1,6 @@
 # InstantTrack
 
+[![arXiv](https://img.shields.io/badge/arXiv-2612.09601-b31b1b.svg)](https://arxiv.org/abs/2612.09601)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24461144.svg)](https://doi.org/10.5281/zenodo.24461144)
 
 **Whole-body motion tracking for the Unitree G1 in about 3 minutes on one GPU.**
@@ -9,6 +10,13 @@ RTX 5090, for all 5 seeds**, and holds it from there. On the same machine, simul
 evaluator, our reimplementation of SuperMimic needs **1.50 h**, and SuperMimic with the policy EMA we
 add needs **0.55 h**. InstantTrack is also more accurate and makes cleaner foot contact.
 
+> **Paper (2026-12-06).** [*Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real
+> Robot*](https://arxiv.org/abs/2612.09601) (Huy Quang Dao\*, Le Chuong Nguyen\*, arXiv:2612.09601)
+> takes InstantTrack to a real Unitree G1: a policy trained in minutes on one GPU performs LAFAN1
+> dances and a fight sequence with a jump on the robot. [Project page](https://huy-quang-dao.github.io/instantTrack/real/)
+> · [code (`instanttrack-blinkreactor` branch)](https://github.com/Huy-Quang-Dao/instantTrack/tree/instanttrack-blinkreactor).
+> If you use InstantTrack, please cite this paper ([BibTeX](#citation)).
+>
 > **v1.4.0 (2026-11-07).** 15 % more training iterations per second (10.28 → 11.87) from moving more
 > work onto side CUDA streams, with the same return at 0.5 h. Time to hold the target on the fine protocol, 15 paired
 > seeds: 3.09 → **2.74 min** on average. That gain is a trend, not yet statistically established (p = 0.10);
@@ -577,7 +585,8 @@ development configurations and have few seeds, so read them as reasons for not p
     the clip until the policy learns it, typically by iteration ~2300.
   - Without the contact reward, InstantTrack v1.0 beats SuperMimic + EMA on every metric we measure.
 - **Scope.** Only the Unitree G1 in simulation, on LAFAN1 (40 clips). Evaluation has no domain
-  randomization and no pushes. There is no sim-to-real experiment and no larger motion set.
+  randomization and no pushes. This README covers simulation only; the real-robot results are in the
+  [paper](https://arxiv.org/abs/2612.09601).
 
 ## Setup
 
@@ -758,10 +767,17 @@ our runs, copied from `logs/`. To report your own runs, copy them there or pass 
 
 ## Citation
 
-If you use InstantTrack, please cite this repository. Please also cite the works it builds on, in
-particular SuperMimic, InstantMimic, mjlab and LAFAN1:
+If you use InstantTrack, please cite our paper. To refer to a specific code release, also cite the
+software (Zenodo DOI). Please also cite the works InstantTrack builds on, in particular SuperMimic,
+InstantMimic, mjlab and LAFAN1:
 
 ```bibtex
+@article{dao2026realtrack,
+  title   = {Physics-Aware Retargeting and Minute-Scale Motion Tracking on a Real Robot},
+  author  = {Dao, Huy Quang and Nguyen, Le Chuong},
+  journal = {arXiv preprint arXiv:2612.09601},
+  year    = {2026}
+}
 @misc{instanttrack2026,
   title   = {InstantTrack: Whole-Body Motion Tracking for the Unitree G1 in Minutes on One GPU},
   author  = {Dao, Huy Quang},
